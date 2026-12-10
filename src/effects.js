@@ -1,0 +1,81 @@
+// Canvas static, grain, and the WebAudio noise burst. Video audio never touches WebAudio.
+
+function paintNoise(canvas, alpha = 255, contrast = 1) {
+  const ctx = canvas.getContext("2d");
+  const img = ctx.createImageData(canvas.width, canvas.height);
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const v = 128 + (Math.random() - 0.5) * 255 * contrast;
+    d[i] = d[i + 1] = d[i + 2] = v;
+    d[i + 3] = alpha;
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+export function createEffects({ staticCanvas, grain }) {
+  let audio = null, gain = null, noiseBuf = null;
+  let muted = false, staticRaf = 0, grainTimer = 0;
+
+  // Faint animated grain at about 12 fps; cheap on a tiny canvas.
+  function startGrain() {
+    if (grainTimer) return;
+    grainTimer = setInterval(() => paintNoise(grain, 40), 85);
+  }
+  function stopGrain() { clearInterval(grainTimer); grainTimer = 0; }
+
+  function showStatic() {
+    staticCanvas.classList.add("on");
+    const frame = () => { paintNoise(staticCanvas, 255, 1); staticRaf = requestAnimationFrame(frame); };
+    if (!staticRaf) frame();
+  }
+  function hideStatic() {
+    staticCanvas.classList.remove("on");
+    cancelAnimationFrame(staticRaf);
+    staticRaf = 0;
+  }
+
+  /** Must be called inside a user gesture (iOS). Safe to call repeatedly. */
+  function initAudio() {
+    try {
+      if (!audio) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        audio = new AC();
+        gain = audio.createGain();
+        gain.gain.value = muted ? 0 : 0.18;
+        gain.connect(audio.destination);
+        noiseBuf = audio.createBuffer(1, audio.sampleRate * 0.8, audio.sampleRate);
+        const ch = noiseBuf.getChannelData(0);
+        for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
+      }
+      if (audio.state === "suspended") audio.resume();
+    } catch { /* no audio is fine */ }
+  }
+
+  function noiseBurst(ms) {
+    if (!audio || !noiseBuf) return;
+    const src = audio.createBufferSource();
+    src.buffer = noiseBuf;
+    const env = audio.createGain();
+    const t = audio.currentTime;
+    env.gain.setValueAtTime(1, t);
+    env.gain.linearRampToValueAtTime(0, t + ms / 1000);
+    src.connect(env).connect(gain);
+    src.start(t);
+    src.stop(t + ms / 1000 + 0.05);
+  }
+
+  function setMuted(m) {
+    muted = m;
+    if (gain) gain.gain.value = m ? 0 : 0.18;
+  }
+
+  /** Static picture plus noise for `ms`, then resolve. */
+  function staticBurst(ms) {
+    showStatic();
+    noiseBurst(ms);
+    return new Promise((res) => setTimeout(() => { hideStatic(); res(); }, ms));
+  }
+
+  return { startGrain, stopGrain, showStatic, hideStatic, staticBurst, initAudio, setMuted };
+}
