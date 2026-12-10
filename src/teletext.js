@@ -1,5 +1,5 @@
 import { SETTINGS } from "./settings.js";
-import { locate, guideRowsAt, isRated } from "./day.js";
+import { locate, guideRowsAt, isRated, hasAdvisory, displayTitle, skipsItem, substitutePlan } from "./day.js";
 import { fmtLength, tapeId } from "./tapes.js";
 import { TAKEDOWN_EMAIL, SOURCE_URL } from "./config.js";
 
@@ -53,22 +53,27 @@ export function createTeletext({ settings, el, channels, shelf, schedule, getCha
     const rows = channels.map((ch, i) => {
       const { slot } = locate(schedule, ch, now);
       let line;
-      if (slot.kind === "item" && !slot.filler) line = slot.item.title + tag(slot.item.advisory && slot.item.advisory.rating);
+      const mode = settings.get("advisory");
+      const shown = (s) => (s.kind === "item" && skipsItem(mode, s.item) ? (substitutePlan(schedule, ch, mode, s).find((x) => x.item) || {}).item : s.item);
+      if (slot.kind === "item" && !slot.filler && skipsItem(mode, slot.item)) { const sub = shown(slot); line = sub ? displayTitle(sub) + tag(sub.advisory && sub.advisory.rating) : "Family viewing alternative"; }
+      else if (slot.kind === "item" && !slot.filler) line = displayTitle(slot.item) + tag(slot.item.advisory && slot.item.advisory.rating);
       else if (slot.kind === "ad") line = "Advertisements";
-      else if (slot.kind === "ident" || slot.kind === "announcer") line = slot.next.title + tag(slot.next.advisory && slot.next.advisory.rating);
+      else if ((slot.kind === "ident" || slot.kind === "announcer") && skipsItem(mode, slot.next)) line = "Family viewing alternative";
+      else if (slot.kind === "ident" || slot.kind === "announcer") line = displayTitle(slot.next) + tag(slot.next.advisory && slot.next.advisory.rating);
       else if (slot.kind === "closedown") line = "Closedown";
+      else if (slot.kind === "offair") line = "Off air";
       else line = "Interlude";
       return `<button class="tt-row" data-go="${100 + ch.number}">${rowHead(100 + ch.number, ch.name, i)}<span class="tt-line c-dim">${esc(line)}</span></button>`;
     }).join("");
     return rows
       + `<button class="tt-row" data-go="150">${rowHead(150, "ON TAPE", 0)}<span class="tt-line c-dim">Pick a tape and play it from the start</span></button>`
-      + `<button class="tt-row" data-go="190">${rowHead(190, "SETTINGS", 2)}<span class="tt-line c-dim">Screen filter, channel static</span></button>`
+      + `<button class="tt-row" data-go="190">${rowHead(190, "SETTINGS", 2)}<span class="tt-line c-dim">Screen filter, channel static, programme advisory</span></button>`
       + `<button class="tt-row" data-go="199">${rowHead(199, "ABOUT", 1)}<span class="tt-line c-dim">About, ratings, takedown</span></button>`;
   }
 
   function channelPage(i, now) {
     const ch = channels[i];
-    const rows = guideRowsAt(schedule, ch, now, 6).map((r) => {
+    const rows = guideRowsAt(schedule, ch, now, 6, settings.get("advisory")).map((r) => {
       const t = esc(r.title) + (r.rating ? ` <b class="tt-rate r${esc(r.rating)}">[${esc(r.rating)}]</b>` : "");
       return r.now
         ? `<span class="tt-line c-white"><b class="tt-time">${timeText(r.start)}</b> <span class="tt-bar c-green">${bar(r.progress)}</span> <span class="tt-title">${t}</span></span>`
@@ -80,12 +85,16 @@ export function createTeletext({ settings, el, channels, shelf, schedule, getCha
 
   function tapePage() {
     const tabs = shelf.map((g, k) => `<button class="tt-tab${k === tab ? " on" : ""}" data-tab="${k}">${esc(g.label)}</button>`).join("");
-    const rows = shelf[tab].tapes.map((t) => `<button class="tt-row tape" data-tape="${esc(tapeId(t))}"><span class="tt-line c-white tt-title">${esc(t.title)}${isRated(t) ? ` <b class="tt-rate r${esc(t.advisory.rating)}">[${esc(t.advisory.rating)}]</b>` : ""}</span><span class="tt-line c-dim"><b class="tt-time">${t.year || ""}</b> ${fmtLength(t.duration)}</span></button>`).join("");
+    const rows = shelf[tab].tapes.filter((t) => !skipsItem(settings.get("advisory"), t)).map((t) => `<button class="tt-row tape" data-tape="${esc(tapeId(t))}"><span class="tt-line c-white tt-title">${esc(t.title)}${hasAdvisory(t) ? ` <b class="tt-rate r${esc(t.advisory.rating)}">[${esc(t.advisory.rating)}]</b>` : ""}</span><span class="tt-line c-dim"><b class="tt-time">${t.year || ""}</b> ${fmtLength(t.duration)}</span></button>`).join("");
     return `<div class="tt-tabs" role="tablist">${tabs}</div>${rows}`;
   }
 
   function settingsPage() {
     return SETTINGS.map((o, i) => {
+      if (o.options) {
+        const cur = o.options.find((x) => x.value === settings.get(o.key)) || o.options[0];
+        return `<button class="tt-row setting" data-cycle="${o.key}">${rowHead("", o.label, i + 2)}<span class="tt-line c-white">${esc(cur.name)}</span><span class="tt-line c-dim">${esc(cur.text)}. Tap to change.</span></button>`;
+      }
       const on = settings.get(o.key);
       return `<button class="tt-row setting" data-set="${o.key}" aria-pressed="${on}">${rowHead(on ? "ON" : "OFF", o.label, i + 2)}<span class="tt-line c-dim">${esc(on ? o.on : o.off)}. Tap to turn ${on ? "off" : "on"}.</span></button>`;
     }).join("") + `<div class="tt-text"><p class="small">Saved on this device only.</p></div>`;
@@ -93,8 +102,9 @@ export function createTeletext({ settings, el, channels, shelf, schedule, getCha
 
   function aboutPage() {
     return `<div class="tt-text">
-      <p>A retro telly. Twelve channels follow a daily schedule, so everyone who tunes in sees the same thing at the same moment. The day runs from 06:00 to 06:00 UK time. Two channels close down overnight. Everything plays from the Internet Archive.</p>
-      <p>Programmes marked 15 or 18 are advisory ratings, set by us from the programme's content. They are only scheduled between 21:00 and 05:30 (the watershed), with an announcement first. On tape you can watch them at any time: you chose to press play.</p>
+      <p>A retro telly. Twelve channels follow a daily schedule, so everyone who tunes in sees the same thing at the same moment. The day runs from 06:00 to 06:00 UK time. Two channels close down overnight, and the smaller channels go off air outside their broadcast hours (the guide shows when they return). Everything plays from the Internet Archive.</p>
+      <p>Programmes marked PG, 15 or 18 are advisory ratings, set by us from the programme's content, each announced first. 15 and 18 are only scheduled between 21:00 and 05:30 (the watershed); PG can air at any time. On tape you can watch them at any time: you chose to press play.</p>
+      <p>In Settings, Programme advisory can skip 15 and 18, or PG as well (Family viewing). On this device only, a skipped programme is replaced by the next suitable episode or by shorter items, and tapes that would be skipped are hidden. Everyone else still sees the shared schedule.</p>
       <p>The films remain their owners' copyright. Nothing is hosted here.</p>
       <p>This is not affiliated with the Internet Archive, the BBC, ITV or any broadcaster. No cookies. Visits are counted anonymously with Cloudflare Web Analytics. The only adverts are vintage ones from the archive.</p>
       <h3>Takedown</h3>
@@ -140,9 +150,10 @@ export function createTeletext({ settings, el, channels, shelf, schedule, getCha
   const toggleAt = (p) => (isOpen() && page === p ? close() : open(p));
 
   list.addEventListener("click", (e) => {
-    const t = e.target.closest("[data-go],[data-tune],[data-tape],[data-tab],[data-set]");
+    const t = e.target.closest("[data-go],[data-tune],[data-tape],[data-tab],[data-set],[data-cycle]");
     if (!t) return;
     if (t.dataset.go) { page = Number(t.dataset.go); render(false); }
+    else if (t.dataset.cycle) { settings.cycle(t.dataset.cycle); render(true); }
     else if (t.dataset.set) { settings.toggle(t.dataset.set); render(true); }
     else if (t.dataset.tab) { tab = Number(t.dataset.tab); render(false); }
     else if (t.dataset.tune) { close(); onTune(Number(t.dataset.tune)); }

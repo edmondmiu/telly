@@ -14,10 +14,11 @@
 //   - "crown-expired" and "ogl" are allowed everywhere
 //   - "takedown" is allowed only inside a source channel flagged "takedown": true
 //     (and in adbreaks.json, which must itself carry "takedown": true)
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { fourDayparts } from './four-dayparts.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CONCURRENCY = 8;
@@ -27,6 +28,8 @@ const load = (file) => JSON.parse(readFileSync(join(root, 'content', file), 'utf
 const r1 = load('curated.json');
 const adPool = load('adbreaks.json');
 const r2 = load('r2/curated.r2.json');
+// Release 3 (optional): same shape as R2 ({channels:[{name, items}], alsoOn?, alsoOnOne?: [uid|id]}), routed to dial entries by channel name.
+const r3 = existsSync(join(root, 'content', 'r3', 'curated.r3.json')) ? load('r3/curated.r3.json') : { channels: [] };
 
 // ---- final dial: new channel number -> sources (R1 by number, R2 by name) -----
 const DIAL = [
@@ -66,6 +69,10 @@ const gathered = DIAL.map((d) => {
     if (src.takedown) takedown = true;
     for (const it of src.items) { checkItem(`r1:${src.name}`, it, src.takedown === true); items.push({ ...it, _src: `r1:${src.name}` }); }
   }
+  for (const src of r3.channels.filter((c) => c.name === d.name)) {
+    if (src.takedown) takedown = true;
+    for (const it of src.items) { checkItem(`r3:${src.name}`, it, src.takedown === true); items.push({ ...it, _src: `r3:${src.name}` }); }
+  }
   for (const nm of d.r2 || []) {
     const src = r2.channels.find((c) => c.name === nm);
     if (!src) { errors.push(`R2 channel ${nm} missing`); continue; }
@@ -74,6 +81,7 @@ const gathered = DIAL.map((d) => {
   }
   return { ...d, takedown, items };
 });
+for (const c of r3.channels) if (!DIAL.some((d) => d.name === c.name)) errors.push(`R3 channel "${c.name}" matches no dial entry`);
 for (const it of adPool.items) checkItem('adbreaks', it, adPool.takedown === true);
 if (errors.length) {
   console.error('RIGHTS CHECK FAILED:\n  ' + errors.join('\n  '));
@@ -178,8 +186,16 @@ const toPublic = (it, duration) => {
     genre: it.genre, era: it.era,
   };
   if (it.kind) o.kind = it.kind;
+  // Episode fields come from the content; when absent, derive them from a "Series: S2E3 Title" title.
+  let { series, season, episode } = it;
+  if (!series) {
+    const m = /^(.+?):\s*S(\d+)\s*E(\d+)\s*[:\-]?\s*(.*)$/.exec(String(it.title));
+    if (m) { series = m[1]; season = +m[2]; episode = +m[3]; if (m[4]) o.title = m[4]; }
+  }
+  if (series && episode != null) { o.series = series; o.season = season ?? null; o.episode = episode; } // never invent a season
+  if (it.subs) o.subs = it.subs;
   const rating = it.advisory && it.advisory.rating;
-  if (rating === '15' || rating === '18') o.advisory = { rating, reason: cleanReason(it.advisory.reason) };
+  if (rating === 'PG' || rating === '15' || rating === '18') o.advisory = { rating, reason: cleanReason(it.advisory.reason) };
   return o;
 };
 
@@ -208,9 +224,14 @@ for (const g of gathered) {
 // ---- pools ---------------------------------------------------------------------
 const P = {};
 const sel = (n, pred = () => true) => byNumber.get(n).items.filter(pred).map((i) => i.uid);
-const rated = (i) => !!i.advisory;
+const rated = (i) => !!i.advisory && i.advisory.rating !== 'PG'; // PG is not watershed-restricted
 const isGenre = (...g) => (i) => g.includes(i.genre);
 const kidsGenre = (i) => /^(children's|pre-school|kids-programme|schools)/.test(i.genre) || i.genre === 'kids-programme';
+const alsoOnOne = new Set(r3.alsoOnOne || []);
+const alsoOnFour = new Set(r3.alsoOnFour || []);
+const fridayNight = new Set(r3.fridayNight || []);
+const lateFilm = new Set(r3.lateFilm || []);
+const fromList = (set) => [...new Set(channels.flatMap((c) => c.items).filter((i) => set.has(i.uid) || set.has(i.id)).map((i) => i.uid))];
 const alsoOnGame = new Set((r2.alsoOn && r2.alsoOn['TELLY THREE']) || []);
 
 P['one-sitcom'] = sel(1, (i) => i.genre === 'sitcom' && i.duration >= 2400);
@@ -226,6 +247,10 @@ P['kids'] = sel(5, (i) => kidsGenre(i) && i.genre !== 'pre-school');
 P['kids-pre'] = sel(5, isGenre('pre-school'));
 P['kids-fill'] = sel(5, (i) => ['pif', 'kids-link', 'ident'].includes(i.genre));
 P['kids-all'] = sel(5);
+P['one-family'] = [...new Set(channels.flatMap((c) => c.items).filter((i) => alsoOnOne.has(i.uid) || alsoOnOne.has(i.id)).map((i) => i.uid))];
+P['four-extra'] = [...new Set(channels.flatMap((c) => c.items).filter((i) => alsoOnFour.has(i.uid) || alsoOnFour.has(i.id)).map((i) => i.uid))];
+P['four-friday'] = fromList(fridayNight);
+P['four-latefilm'] = fromList(lateFilm);
 P['game'] = sel(6);
 P['game-on-three'] = sel(6, (i) => alsoOnGame.has(i.id));
 P['comedy'] = sel(7, (i) => !rated(i));
@@ -247,6 +272,74 @@ const dp = (name, start, end, pools, extra = {}) => ({ name, start, end, ...(ext
 const closedown = (days) => ({ name: 'closedown', start: '00:30', end: '06:00', ...(days ? { days } : {}), pools: [], closedown: true });
 const oneDay = (pools, extra = {}) => [dp('all day', '06:00', '06:00', pools, extra)];
 
+// ---- broadcast hours -----------------------------------------------------------
+// Thin channels are off air outside these hours (an OFF AIR card, quiet). Tune freely.
+// hours = min(24, max(configured, computed from the pool)): once a channel holds WIDEN_AT_HOURS of
+// content the hours widen by themselves (computed = half the pool's hours), starting at the same time.
+const WIDEN_AT_HOURS = 40;
+const BROADCAST = {
+  7: { from: '18:00', hours: 8 },   // COMEDY 18:00-02:00
+  8: { from: '17:00', hours: 8 },   // SCI-FI & CULT 17:00-01:00
+  9: { from: '09:00', hours: 14 },  // DOCUMENTARY 09:00-23:00
+  10: { from: '10:00', hours: 8 },  // PUBLIC INFORMATION 10:00-18:00
+  11: { from: '19:00', hours: 4 },  // WARTIME 19:00-23:00
+  12: { from: '18:00', hours: 6 },  // VINTAGE TELLY 18:00-24:00
+};
+const hhmm = (min) => { const m = ((min % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+const poolHoursOf = (n) => byNumber.get(n).items.reduce((t, i) => t + i.duration, 0) / 3600;
+const hoursFor = (n) => {
+  const b = BROADCAST[n];
+  const computed = poolHoursOf(n) >= WIDEN_AT_HOURS ? Math.ceil(poolHoursOf(n) / 2) : 0;
+  return Math.min(24, Math.max(b.hours, computed));
+};
+/** One programming block inside the channel's hours, off-air cards (with the resume time) around it. */
+function onAir(n, pools, extra = {}) {
+  const from = BROADCAST[n].from, hours = hoursFor(n);
+  const [h, m] = from.split(':').map(Number);
+  const s = (((h * 60 + m - 360) % 1440) + 1440) % 1440; // minutes after 06:00
+  if (hours >= 24) return oneDay(pools, extra);
+  const e = s + hours * 60;
+  const parts = [];
+  if (s > 0) parts.push({ name: 'off air', start: '06:00', end: from, pools: [], offair: true, resume: from });
+  parts.push(dp('on air', from, e >= 1440 ? '06:00' : hhmm(e + 360), pools, extra));
+  if (e < 1440) parts.push({ name: 'off air', start: hhmm(e + 360), end: '06:00', pools: [], offair: true, resume: from });
+  return parts;
+}
+
+// ---- strands ---------------------------------------------------------------------
+// Fixed-time series slots: {series, time, days (0 = Sunday), offset?}. Episode = the Nth broadcast since the epoch
+// (matching weekdays only) in (season, episode) order. A strand with fewer than 3 episodes is dropped from the output.
+const WKD = [1, 2, 3, 4, 5];
+const STRANDS = {
+  1: [
+    { series: 'Grange Hill', time: '16:30', days: WKD, offset: 4 },
+    { series: "Diff'rent Strokes", time: '17:30', days: WKD },
+    { series: 'Full House', time: '18:00', days: WKD },
+    { series: 'Family Ties', time: '18:30', days: WKD },
+    { series: 'Keeping Up Appearances', time: '19:00', days: [1, 3] },
+    { series: 'One Foot in the Grave', time: '19:00', days: [2, 4] },
+    { series: 'Steptoe and Son', time: '19:00', days: [5] },
+    { series: 'Casualty', time: '20:00', days: [6] },
+  ],
+  2: [{ series: 'Star Trek: The Next Generation', time: '18:00', days: [3] }],
+  3: [
+    { series: 'Minder', time: '21:00', days: WKD },
+    { series: 'Flambards', time: '19:00', days: [0] },
+    { series: 'Jeeves and Wooster', time: '20:00', days: [6] },
+  ],
+  4: [
+    { series: 'The Young Ones', time: '22:00', days: [2, 4] }, // ~35 min, ends about 22:35
+    { series: 'Married... with Children', time: '22:45', days: WKD },
+  ],
+  5: [{ series: 'Grange Hill', time: '16:30', days: WKD }],
+  8: [
+    { series: 'Star Trek: The Next Generation', time: '18:00', days: WKD },
+    { series: 'The Avengers', time: '19:00', days: [1, 3, 5] },
+    { series: 'Space: 1999', time: '19:00', days: [2, 4] },
+    { series: 'Red Dwarf', time: '21:00', days: [6] },
+  ],
+};
+
 const DAYPARTS = {
   1: [
     dp('breakfast', '06:00', '09:00', ['one-short', 'kids-pre'], { days: [0, 1, 2, 3, 4, 5], fillers: 'pif' }),
@@ -257,7 +350,7 @@ const DAYPARTS = {
     dp('daytime', '12:00', '17:30', ['one-sitcom', 'one-drama', 'one-short'], { days: [6], fillers: 'pif' }),
     dp("children's", '15:30', '17:30', ['kids'], { days: WK, fillers: 'pif' }),
     dp('daytime', '15:30', '17:30', ['one-sitcom', 'one-drama'], { days: [0], fillers: 'pif' }),
-    dp('evening', '17:30', '21:00', ['one-soap', 'one-sitcom', 'one-drama'], { fillers: 'pif' }),
+    dp('evening', '17:30', '21:00', ['one-soap', 'one-family', 'one-sitcom', 'one-drama'], { fillers: 'pif' }),
     dp('late', '21:00', '00:30', ['one-sitcom', 'one-drama', 'one-soap', 'three-minder'], { fillers: 'pif' }),
     closedown(),
   ],
@@ -272,27 +365,35 @@ const DAYPARTS = {
     dp('evening', '17:30', '21:00', ['three-clean', 'game-on-three'], { ads: true, fillers: 'pif' }),
     dp('night', '21:00', '06:00', ['three-minder', 'three-clean'], { ads: true, fillers: 'pif' }),
   ],
-  4: [
-    dp('daytime', '06:00', '21:00', ['four-clean', 'comedy', 'scifi-clean'], { ads: true, fillers: 'pif' }),
-    dp('night', '21:00', '06:00', ['four-all', 'scifi', 'comedy'], { ads: true, fillers: 'pif' }),
-  ],
+  4: fourDayparts({ friday: P['four-friday'].length > 0, lateFilm: P['four-latefilm'].length > 0 }),
   5: oneDay(['kids', 'kids-pre', 'kids-fill'], { fillers: 'kids-fill' }),
   6: oneDay(['game'], { ads: true, fillers: 'pif' }),
-  7: oneDay(['comedy-all'], { ads: true, fillers: 'pif' }),
-  8: oneDay(['scifi'], { ads: true, fillers: 'pif' }),
-  9: oneDay(['docs'], { fillers: 'pif' }),
-  10: oneDay(['pif'], { fillers: 'pif' }),
-  11: oneDay(['wartime', 'crown'], { fillers: 'pif' }),
-  12: oneDay(['vintage'], { ads: true }),
+  7: onAir(7, ['comedy-all'], { ads: true, fillers: 'pif' }),
+  8: onAir(8, ['scifi'], { ads: true, fillers: 'pif' }),
+  9: onAir(9, ['docs'], { fillers: 'pif' }),
+  10: onAir(10, ['pif'], { fillers: 'pif' }),
+  11: onAir(11, ['wartime', 'crown'], { fillers: 'pif' }),
+  12: onAir(12, ['vintage'], { ads: true }),
 };
 for (const ch of channels) ch.dayparts = DAYPARTS[ch.number];
+for (const ch of channels) {
+  const kept = [];
+  for (const st of STRANDS[ch.number] || []) {
+    const n = channels.flatMap((c) => c.items).filter((i) => i.series === st.series && i.episode != null).length;
+    if (n < 3) { console.warn(`strand skipped (${n} episodes): ${st.series} on ch${ch.number}`); continue; }
+    kept.push(st);
+  }
+  if (kept.length) ch.strands = kept;
+  if (BROADCAST[ch.number]) ch.hours = { from: BROADCAST[ch.number].from, hours: hoursFor(ch.number) };
+}
 
 // ---- sanity: pool uids exist, every channel is non-empty, dayparts cover the day ----
+const OPTIONAL_POOLS = new Set(['one-family', 'four-extra', 'four-friday', 'four-latefilm']); // fed by later content releases
 const known = new Set([...channels.flatMap((c) => c.items.map((i) => i.uid)), ...adsOk.map((a) => a.uid)]);
 const warn = [];
 for (const [name, list] of Object.entries(P)) {
   for (const u of list) if (!known.has(u)) warn.push(`pool ${name}: unknown uid ${u}`);
-  if (!list.length) warn.push(`pool ${name} is empty`);
+  if (!list.length && !OPTIONAL_POOLS.has(name)) warn.push(`pool ${name} is empty`);
 }
 for (const ch of channels) {
   for (const d of ch.dayparts) for (const pn of [...d.pools, ...(d.fillers ? [d.fillers] : [])]) if (!P[pn]) warn.push(`ch${ch.number} ${d.name}: unknown pool ${pn}`);

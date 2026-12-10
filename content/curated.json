@@ -1666,12 +1666,15 @@
         "rights_basis": "takedown",
         "rights_evidence": "Off-air / VHS recording of UK children's television (Bagpuss: Ship in a Bottle, 1974) uploaded by a member of the public to the Internet Archive (collection: opensource_movies); original maker/broadcaster: BBC; year per title/metadata. Copyright remains with the original rights holders; shown only under the site's takedown policy (dunwannagrowup@protonmail.com).",
         "genre": "kids-programme",
-        "era": "1970s"
+        "era": "1970s",
+        "series": "Bagpuss",
+        "season": 1,
+        "episode": 1
       },
       {
         "id": "mr-benn-1971",
         "file": "Mr Benn - S01E14 - The Gladiator.ia.mp4",
-        "title": "Mr Benn (1971 episode)",
+        "title": "Mr Benn: 1971 episode",
         "year": 1971,
         "duration": 915.0,
         "archiveUrl": "https://archive.org/details/mr-benn-1971",
@@ -1679,7 +1682,10 @@
         "rights_basis": "takedown",
         "rights_evidence": "Off-air / VHS recording of UK children's television (Mr Benn (1971 episode), 1971) uploaded by a member of the public to the Internet Archive (collection: opensource_movies); original maker/broadcaster: BBC; year per title/metadata. Copyright remains with the original rights holders; shown only under the site's takedown policy (dunwannagrowup@protonmail.com).",
         "genre": "kids-programme",
-        "era": "1970s"
+        "era": "1970s",
+        "series": "Mr Benn",
+        "season": null,
+        "episode": 1
       },
       {
         "id": "cbbc-mr-benn-episode-9-zoo-keeper",
@@ -1692,7 +1698,10 @@
         "rights_basis": "takedown",
         "rights_evidence": "Off-air / VHS recording of UK children's television (Mr Benn: The Zoo Keeper, 1997) uploaded by a member of the public to the Internet Archive (collection: opensource_movies); original maker/broadcaster: BBC; year per title/metadata. Copyright remains with the original rights holders; shown only under the site's takedown policy (dunwannagrowup@protonmail.com).",
         "genre": "kids-programme",
-        "era": "1990s"
+        "era": "1990s",
+        "series": "Mr Benn",
+        "season": null,
+        "episode": 2
       },
       {
         "id": "cbbc-mr-benn-episode-6-spaceman",
@@ -1705,7 +1714,10 @@
         "rights_basis": "takedown",
         "rights_evidence": "Off-air / VHS recording of UK children's television (Mr Benn: The Spaceman, 1998) uploaded by a member of the public to the Internet Archive (collection: opensource_movies); original maker/broadcaster: BBC; year per title/metadata. Copyright remains with the original rights holders; shown only under the site's takedown policy (dunwannagrowup@protonmail.com).",
         "genre": "kids-programme",
-        "era": "1990s"
+        "era": "1990s",
+        "series": "Mr Benn",
+        "season": null,
+        "episode": 4
       },
       {
         "id": "camberwick-green-ep-001-peter-the-postman-1966",
@@ -1718,7 +1730,10 @@
         "rights_basis": "takedown",
         "rights_evidence": "Off-air / VHS recording of UK children's television (Camberwick Green: Peter the Postman, 1966) uploaded by a member of the public to the Internet Archive (collection: opensource_movies); original maker/broadcaster: BBC; year per title/metadata. Copyright remains with the original rights holders; shown only under the site's takedown policy (dunwannagrowup@protonmail.com).",
         "genre": "kids-programme",
-        "era": "1960s"
+        "era": "1960s",
+        "series": "Camberwick Green",
+        "season": 1,
+        "episode": 1
       },
       {
         "id": "trumpton-ep-01-the-bill-poster-1967",
@@ -1731,7 +1746,10 @@
         "rights_basis": "takedown",
         "rights_evidence": "Off-air / VHS recording of UK children's television (Trumpton: The Bill Poster, 1967) uploaded by a member of the public to the Internet Archive (collection: opensource_movies); original maker/broadcaster: BBC; year per title/metadata. Copyright remains with the original rights holders; shown only under the site's takedown policy (dunwannagrowup@protonmail.com).",
         "genre": "kids-programme",
-        "era": "1960s"
+        "era": "1960s",
+        "series": "Trumpton",
+        "season": 1,
+        "episode": 1
       },
       {
         "id": "chigley-ep-01-lord-belboroughs-secret-1969",
@@ -1744,7 +1762,10 @@
         "rights_basis": "takedown",
         "rights_evidence": "Off-air / VHS recording of UK children's television (Chigley: Lord Belborough's Secret, 1969) uploaded by a member of the public to the Internet Archive (collection: opensource_movies); original maker/broadcaster: BBC; year per title/metadata. Copyright remains with the original rights holders; shown only under the site's takedown policy (dunwannagrowup@protonmail.com).",
         "genre": "kids-programme",
-        "era": "1960s"
+        "era": "1960s",
+        "series": "Chigley",
+        "season": 1,
+        "episode": 1
       },
       {
         "id": "trumpton-the-famous-fire-bridage-roll-call",
@@ -1770,7 +1791,10 @@
         "rights_basis": "takedown",
         "rights_evidence": "Off-air / VHS recording of UK children's television (Noggin the Nog: Noggin and the Pie, 1971) uploaded by a member of the public to the Internet Archive (collection: childrenstelevision); original maker/broadcaster: BBC; year per title/metadata. Copyright remains with the original rights holders; shown only under the site's takedown policy (dunwannagrowup@protonmail.com).",
         "genre": "kids-programme",
-        "era": "1970s"
+        "era": "1970s",
+        "series": "Noggin the Nog",
+        "season": null,
+        "episode": 1
       },
       {
         "id": "the-wombles-intro-season-1-1973-1974",
@@ -1809,7 +1833,10 @@
         "rights_basis": "takedown",
         "rights_evidence": "Off-air / VHS recording of UK children's television (Jamie and the Magic Torch (episode), 1976) uploaded by a member of the public to the Internet Archive (collection: opensource_movies); original maker/broadcaster: Cosgrove Hall (broadcaster not verified); year per title/metadata. Copyright remains with the original rights holders; shown only under the site's takedown policy (dunwannagrowup@protonmail.com).",
         "genre": "kids-programme",
-        "era": "1970s"
+        "era": "1970s",
+        "series": "Jamie and the Magic Torch",
+        "season": null,
+        "episode": 1
       },
       {
         "id": "jamie-and-the-magic-torch-yoo-hoo-yeti-17th-april-1978",
@@ -1822,7 +1849,10 @@
         "rights_basis": "takedown",
         "rights_evidence": "Off-air / VHS recording of UK children's television (Jamie and the Magic Torch: Yoo Hoo, Yeti!, 1978) uploaded by a member of the public to the Internet Archive (collection: vhskids); original maker/broadcaster: Cosgrove Hall (broadcaster not verified); year per title/metadata. Copyright remains with the original rights holders; shown only under the site's takedown policy (dunwannagrowup@protonmail.com).",
         "genre": "kids-programme",
-        "era": "1970s"
+        "era": "1970s",
+        "series": "Jamie and the Magic Torch",
+        "season": null,
+        "episode": 2
       },
       {
         "id": "ce-8.-tricycle",
@@ -1835,7 +1865,10 @@
         "rights_basis": "takedown",
         "rights_evidence": "Off-air / VHS recording of UK children's television (Andy Pandy: Tricycle, 1970) uploaded by a member of the public to the Internet Archive (collection: opensource_movies); original maker/broadcaster: BBC; year per title/metadata. Copyright remains with the original rights holders; shown only under the site's takedown policy (dunwannagrowup@protonmail.com).",
         "genre": "kids-programme",
-        "era": "1970s"
+        "era": "1970s",
+        "series": "Andy Pandy",
+        "season": null,
+        "episode": 8
       },
       {
         "id": "ce-9.-looby-loo-has-a-cold",
@@ -1848,7 +1881,10 @@
         "rights_basis": "takedown",
         "rights_evidence": "Off-air / VHS recording of UK children's television (Andy Pandy: Looby Loo Has a Cold, 1970) uploaded by a member of the public to the Internet Archive (collection: opensource_movies); original maker/broadcaster: BBC; year per title/metadata. Copyright remains with the original rights holders; shown only under the site's takedown policy (dunwannagrowup@protonmail.com).",
         "genre": "kids-programme",
-        "era": "1970s"
+        "era": "1970s",
+        "series": "Andy Pandy",
+        "season": null,
+        "episode": 9
       },
       {
         "id": "basil-brush-and-the-airbed-1976",
@@ -1861,7 +1897,10 @@
         "rights_basis": "takedown",
         "rights_evidence": "Off-air / VHS recording of UK children's television (Basil Brush and the Airbed, 1976) uploaded by a member of the public to the Internet Archive (collection: classic_tv_commercials_emperor); original maker/broadcaster: BBC; year per title/metadata. Copyright remains with the original rights holders; shown only under the site's takedown policy (dunwannagrowup@protonmail.com).",
         "genre": "kids-programme",
-        "era": "1970s"
+        "era": "1970s",
+        "series": "The Basil Brush Show",
+        "season": null,
+        "episode": 2
       },
       {
         "id": "morph-classic-clips-morph-s-first-take-hart-appearance",
@@ -1900,12 +1939,15 @@
         "rights_basis": "takedown",
         "rights_evidence": "Off-air / VHS recording of UK children's television (Hector's House: The Three Christmas Trees, 1967) uploaded by a member of the public to the Internet Archive (collection: opensource_movies); original maker/broadcaster: ORTF / BBC (not verified); year per title/metadata. Copyright remains with the original rights holders; shown only under the site's takedown policy (dunwannagrowup@protonmail.com).",
         "genre": "kids-programme",
-        "era": "1960s"
+        "era": "1960s",
+        "series": "Hector's House",
+        "season": null,
+        "episode": 1
       },
       {
         "id": "roobarb-episode-1-when-roobarb-made-a-spike",
         "file": "Roobarb - Episode 1 (When Roobarb Made A Spike).mp4",
-        "title": "Roobarb: six episodes",
+        "title": "Roobarb: six episodes (from episode 1)",
         "year": 1974,
         "duration": 308.2,
         "archiveUrl": "https://archive.org/details/roobarb-episode-1-when-roobarb-made-a-spike",
@@ -1913,12 +1955,15 @@
         "rights_basis": "takedown",
         "rights_evidence": "Off-air / VHS recording of UK children's television (Roobarb: six episodes, 1974) uploaded by a member of the public to the Internet Archive (collection: opensource_movies); original maker/broadcaster: BBC; year per title/metadata. Copyright remains with the original rights holders; shown only under the site's takedown policy (dunwannagrowup@protonmail.com).",
         "genre": "kids-programme",
-        "era": "1970s"
+        "era": "1970s",
+        "series": "Roobarb",
+        "season": null,
+        "episode": 1
       },
       {
         "id": "roobarb-episode-21-when-there-was-a-dance-at-foxes-dale",
         "file": "Roobarb - Episode 29 (When Custard Got Too Near the Bone).mp4",
-        "title": "Roobarb: ten episodes",
+        "title": "Roobarb: ten episodes (from episode 21)",
         "year": 1974,
         "duration": 273.8,
         "archiveUrl": "https://archive.org/details/roobarb-episode-21-when-there-was-a-dance-at-foxes-dale",
@@ -1926,7 +1971,10 @@
         "rights_basis": "takedown",
         "rights_evidence": "Off-air / VHS recording of UK children's television (Roobarb: ten episodes, 1974) uploaded by a member of the public to the Internet Archive (collection: opensource_movies); original maker/broadcaster: BBC; year per title/metadata. Copyright remains with the original rights holders; shown only under the site's takedown policy (dunwannagrowup@protonmail.com).",
         "genre": "kids-programme",
-        "era": "1970s"
+        "era": "1970s",
+        "series": "Roobarb",
+        "season": null,
+        "episode": 21
       },
       {
         "id": "the-flumps_202607",
@@ -1939,7 +1987,10 @@
         "rights_basis": "takedown",
         "rights_evidence": "Off-air / VHS recording of UK children's television (The Flumps (episode), 1977) uploaded by a member of the public to the Internet Archive (collection: opensource_movies); original maker/broadcaster: Yorkshire Television; year per title/metadata. Copyright remains with the original rights holders; shown only under the site's takedown policy (dunwannagrowup@protonmail.com).",
         "genre": "kids-programme",
-        "era": "1970s"
+        "era": "1970s",
+        "series": "The Flumps",
+        "season": null,
+        "episode": 1
       },
       {
         "id": "the-herbs-1968_202601",
@@ -1952,7 +2003,10 @@
         "rights_basis": "takedown",
         "rights_evidence": "Off-air / VHS recording of UK children's television (The Herbs (episode), 1968) uploaded by a member of the public to the Internet Archive (collection: opensource_movies); original maker/broadcaster: BBC; year per title/metadata. Copyright remains with the original rights holders; shown only under the site's takedown policy (dunwannagrowup@protonmail.com).",
         "genre": "kids-programme",
-        "era": "1960s"
+        "era": "1960s",
+        "series": "The Herbs",
+        "season": null,
+        "episode": 1
       },
       {
         "id": "chorlton-and-the-wheelies-1976",
@@ -1965,7 +2019,10 @@
         "rights_basis": "takedown",
         "rights_evidence": "Off-air / VHS recording of UK children's television (Chorlton and the Wheelies (episode), 1976) uploaded by a member of the public to the Internet Archive (collection: opensource_movies); original maker/broadcaster: Thames Television; year per title/metadata. Copyright remains with the original rights holders; shown only under the site's takedown policy (dunwannagrowup@protonmail.com).",
         "genre": "kids-programme",
-        "era": "1970s"
+        "era": "1970s",
+        "series": "Chorlton and the Wheelies",
+        "season": null,
+        "episode": 1
       },
       {
         "id": "willo-the-wisp-s-01e-10-the-flight-of-mavis-ai-upscale",
@@ -1978,7 +2035,10 @@
         "rights_basis": "takedown",
         "rights_evidence": "Off-air / VHS recording of UK children's television (Willo the Wisp: The Flight of Mavis, 1981) uploaded by a member of the public to the Internet Archive (collection: opensource_movies); original maker/broadcaster: BBC; year per title/metadata. Copyright remains with the original rights holders; shown only under the site's takedown policy (dunwannagrowup@protonmail.com).",
         "genre": "kids-programme",
-        "era": "1980s"
+        "era": "1980s",
+        "series": "Willo the Wisp",
+        "season": 1,
+        "episode": 10
       },
       {
         "id": "bertha-1985-4-episodes",
@@ -1991,7 +2051,10 @@
         "rights_basis": "takedown",
         "rights_evidence": "Off-air / VHS recording of UK children's television (Bertha: four episodes, 1985) uploaded by a member of the public to the Internet Archive (collection: classic_tv_1980s); original maker/broadcaster: UK children's ITV series (producer not verified); year per title/metadata. Copyright remains with the original rights holders; shown only under the site's takedown policy (dunwannagrowup@protonmail.com).",
         "genre": "kids-programme",
-        "era": "1980s"
+        "era": "1980s",
+        "series": "Bertha",
+        "season": null,
+        "episode": 1
       },
       {
         "id": "e-01-beequiet-and-beehave",
@@ -2004,7 +2067,10 @@
         "rights_basis": "takedown",
         "rights_evidence": "Off-air / VHS recording of UK children's television (Stoppit and Tidyup: Be Quiet and Behave, 1988) uploaded by a member of the public to the Internet Archive (collection: dvdtray_inbox); original maker/broadcaster: BBC; year per title/metadata. Copyright remains with the original rights holders; shown only under the site's takedown policy (dunwannagrowup@protonmail.com).",
         "genre": "kids-programme",
-        "era": "1980s"
+        "era": "1980s",
+        "series": "Stoppit and Tidyup",
+        "season": null,
+        "episode": 1
       },
       {
         "id": "button-moon-complete-series",
@@ -2017,7 +2083,10 @@
         "rights_basis": "takedown",
         "rights_evidence": "Off-air / VHS recording of UK children's television (Button Moon (episode), 1980) uploaded by a member of the public to the Internet Archive (collection: opensource_movies); original maker/broadcaster: Thames Television; year per title/metadata. Copyright remains with the original rights holders; shown only under the site's takedown policy (dunwannagrowup@protonmail.com).",
         "genre": "kids-programme",
-        "era": "1980s"
+        "era": "1980s",
+        "series": "Button Moon",
+        "season": null,
+        "episode": 1
       },
       {
         "id": "talentshowonbuttonmoonukvhs1989",
@@ -2030,7 +2099,10 @@
         "rights_basis": "takedown",
         "rights_evidence": "Off-air / VHS recording of UK children's television (Button Moon: Talent Show, 1989) uploaded by a member of the public to the Internet Archive (collection: vhskids); original maker/broadcaster: Thames Television; year per title/metadata. Copyright remains with the original rights holders; shown only under the site's takedown policy (dunwannagrowup@protonmail.com).",
         "genre": "kids-programme",
-        "era": "1980s"
+        "era": "1980s",
+        "series": "Button Moon",
+        "season": null,
+        "episode": 2
       },
       {
         "id": "crystal-tipps-and-alistair-the-complete-series-1972-74",
@@ -2043,7 +2115,10 @@
         "rights_basis": "takedown",
         "rights_evidence": "Off-air / VHS recording of UK children's television (Crystal Tipps and Alistair (episode), 1972) uploaded by a member of the public to the Internet Archive (collection: opensource_movies); original maker/broadcaster: BBC; year per title/metadata. Copyright remains with the original rights holders; shown only under the site's takedown policy (dunwannagrowup@protonmail.com).",
         "genre": "kids-programme",
-        "era": "1970s"
+        "era": "1970s",
+        "series": "Crystal Tipps and Alistair",
+        "season": null,
+        "episode": 1
       },
       {
         "id": "bananaman_202607",
@@ -2069,7 +2144,10 @@
         "rights_basis": "takedown",
         "rights_evidence": "Off-air / VHS recording of UK children's television (Ivor the Engine (compilation), 1975) uploaded by a member of the public to the Internet Archive (collection: anime_miscellaneous); original maker/broadcaster: BBC; year per title/metadata. Copyright remains with the original rights holders; shown only under the site's takedown policy (dunwannagrowup@protonmail.com).",
         "genre": "kids-programme",
-        "era": "1970s"
+        "era": "1970s",
+        "series": "Ivor the Engine",
+        "season": null,
+        "episode": 1
       },
       {
         "id": "04-paddingtons-patch",
@@ -2082,7 +2160,10 @@
         "rights_basis": "takedown",
         "rights_evidence": "Off-air / VHS recording of UK children's television (Paddington: Paddington's Patch, 1978) uploaded by a member of the public to the Internet Archive (collection: childrenstelevision); original maker/broadcaster: BBC; year per title/metadata. Copyright remains with the original rights holders; shown only under the site's takedown policy (dunwannagrowup@protonmail.com).",
         "genre": "kids-programme",
-        "era": "1970s"
+        "era": "1970s",
+        "series": "Paddington",
+        "season": null,
+        "episode": 4
       },
       {
         "id": "23-paddington-makes-a-clean-sweep",
@@ -2095,7 +2176,10 @@
         "rights_basis": "takedown",
         "rights_evidence": "Off-air / VHS recording of UK children's television (Paddington: Makes a Clean Sweep, 1976) uploaded by a member of the public to the Internet Archive (collection: childrenstelevision); original maker/broadcaster: BBC; year per title/metadata. Copyright remains with the original rights holders; shown only under the site's takedown policy (dunwannagrowup@protonmail.com).",
         "genre": "kids-programme",
-        "era": "1970s"
+        "era": "1970s",
+        "series": "Paddington",
+        "season": null,
+        "episode": 23
       },
       {
         "id": "abearcalledpaddington",
@@ -2134,7 +2218,10 @@
         "rights_basis": "takedown",
         "rights_evidence": "Off-air / VHS recording of UK children's television (Words and Pictures (part 1), 1992) uploaded by a member of the public to the Internet Archive (collection: opensource_movies); original maker/broadcaster: BBC; year per title/metadata. Copyright remains with the original rights holders; shown only under the site's takedown policy (dunwannagrowup@protonmail.com).",
         "genre": "kids-programme",
-        "era": "1990s"
+        "era": "1990s",
+        "series": "Words and Pictures",
+        "season": null,
+        "episode": 1
       },
       {
         "id": "childrens-bbc-bbc-one-10th-september-1997",
@@ -2277,7 +2364,10 @@
         "rights_basis": "takedown",
         "rights_evidence": "UK public information film (Charley Says: Matches, 1973) as broadcast on UK television in the 1970s-80s, uploaded by a member of the public to the Internet Archive (collection: classic_tv_commercials_emperor); made for the Central Office of Information. Crown/COI copyright is not shown to have expired for these titles; shown only under the site's takedown policy (dunwannagrowup@protonmail.com).",
         "genre": "pif",
-        "era": "1970s"
+        "era": "1970s",
+        "series": "Charley Says",
+        "season": null,
+        "episode": 2
       },
       {
         "id": "charley-says-teapots",
@@ -2290,7 +2380,10 @@
         "rights_basis": "takedown",
         "rights_evidence": "UK public information film (Charley Says: Teapots, 1973) as broadcast on UK television in the 1970s-80s, uploaded by a member of the public to the Internet Archive (collection: classic_tv_commercials_emperor); made for the Central Office of Information. Crown/COI copyright is not shown to have expired for these titles; shown only under the site's takedown policy (dunwannagrowup@protonmail.com).",
         "genre": "pif",
-        "era": "1970s"
+        "era": "1970s",
+        "series": "Charley Says",
+        "season": null,
+        "episode": 4
       },
       {
         "id": "charley-says-strangers",
@@ -2303,7 +2396,10 @@
         "rights_basis": "takedown",
         "rights_evidence": "UK public information film (Charley Says: Strangers, 1973) as broadcast on UK television in the 1970s-80s, uploaded by a member of the public to the Internet Archive (collection: classic_tv_commercials_emperor); made for the Central Office of Information. Crown/COI copyright is not shown to have expired for these titles; shown only under the site's takedown policy (dunwannagrowup@protonmail.com).",
         "genre": "pif",
-        "era": "1970s"
+        "era": "1970s",
+        "series": "Charley Says",
+        "season": null,
+        "episode": 3
       },
       {
         "id": "charley-says-falling-in-the-water",
@@ -2316,7 +2412,10 @@
         "rights_basis": "takedown",
         "rights_evidence": "UK public information film (Charley Says: Falling in the Water, 1973) as broadcast on UK television in the 1970s-80s, uploaded by a member of the public to the Internet Archive (collection: classic_tv_commercials_emperor); made for the Central Office of Information. Crown/COI copyright is not shown to have expired for these titles; shown only under the site's takedown policy (dunwannagrowup@protonmail.com).",
         "genre": "pif",
-        "era": "1970s"
+        "era": "1970s",
+        "series": "Charley Says",
+        "season": null,
+        "episode": 1
       },
       {
         "id": "green-cross-code-tony-gets-it-right-1976",
@@ -2368,7 +2467,10 @@
         "rights_basis": "takedown",
         "rights_evidence": "UK public information film (Joe and Petunia: Country Code, 1971) as broadcast on UK television in the 1970s-80s, uploaded by a member of the public to the Internet Archive (collection: classic_tv_commercials_emperor); made for the Central Office of Information. Crown/COI copyright is not shown to have expired for these titles; shown only under the site's takedown policy (dunwannagrowup@protonmail.com).",
         "genre": "pif",
-        "era": "1970s"
+        "era": "1970s",
+        "series": "Joe and Petunia",
+        "season": null,
+        "episode": 2
       },
       {
         "id": "joe-and-petunia-water-safety-flags",
@@ -2381,7 +2483,10 @@
         "rights_basis": "takedown",
         "rights_evidence": "UK public information film (Joe and Petunia: Water Safety (Flags), 1970) as broadcast on UK television in the 1970s-80s, uploaded by a member of the public to the Internet Archive (collection: classic_tv_commercials_emperor); made for the Central Office of Information. Crown/COI copyright is not shown to have expired for these titles; shown only under the site's takedown policy (dunwannagrowup@protonmail.com).",
         "genre": "pif",
-        "era": "1970s"
+        "era": "1970s",
+        "series": "Joe and Petunia",
+        "season": null,
+        "episode": 1
       },
       {
         "id": "coi-play-safe-with-toys_202306",

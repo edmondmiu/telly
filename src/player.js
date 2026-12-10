@@ -1,5 +1,6 @@
 import { videoUrl } from "./schedule.js";
-import { locate } from "./day.js";
+import { enableSubs, clearSubs } from "./subs.js";
+import { locate, skipsItem, substitutePlan, segmentAt } from "./day.js";
 import { cards } from "./ui.js";
 import { START_SECONDS, STALL_SECONDS, MAX_FAILURES, RETRY_SECONDS, MIN_REMAINING } from "./config.js";
 
@@ -8,7 +9,7 @@ import { START_SECONDS, STALL_SECONDS, MAX_FAILURES, RETRY_SECONDS, MIN_REMAININ
  * The schedule is the authority: whatever the video does, we resync to the clock.
  * `schedule` is the object from prepare(); onBadge(rating|null) and onTone(bool) are optional.
  */
-export function createPlayer({ video, card, tap, schedule, onNow, onBadge = () => {}, onTone = () => {} }) {
+export function createPlayer({ video, card, tap, schedule, onNow, onBadge = () => {}, onTone = () => {}, getAdvisory = () => "all", onCut = () => {} }) {
   let channel = null;
   let token = 0;          // bumps on every tune/resync so stale timers do nothing
   let timers = [];
@@ -73,9 +74,19 @@ export function createPlayer({ video, card, tap, schedule, onNow, onBadge = () =
     const loc = locate(schedule, channel, Date.now());
     const slot = loc.slot;
 
+    const mode = getAdvisory();
+    if (mode !== "all") {
+      if (slot.kind === "item" && !slot.filler && skipsItem(mode, slot.item)) return playPlan(slot, mode, my);
+      if ((slot.kind === "ident" || slot.kind === "announcer") && skipsItem(mode, slot.next)) { // no announcer for a skipped item; announce what plays instead
+        const itemSlot = loc.day.slots.slice(loc.index).find((s) => s.kind === "item" && s.item === slot.next);
+        const sub = itemSlot && (substitutePlan(schedule, channel, mode, itemSlot).find((x) => x.item) || {}).item;
+        return cardSlot(sub ? cards.ident(channel, sub) : cards.continue(), loc, my, sub ? { item: sub, upcoming: true } : { text: "Programmes will continue shortly" });
+      }
+    }
     if (slot.kind === "ident") return cardSlot(cards.ident(channel, slot.next), loc, my, { item: slot.next, upcoming: true });
     if (slot.kind === "announcer") return cardSlot(cards.announcer(slot.text, slot.rating), loc, my, { item: slot.next, upcoming: true });
     if (slot.kind === "closedown") return cardSlot(cards.closedown(channel, slot.resume), loc, my, { text: `Closedown. Programmes resume at ${slot.resume}` }, { tone: true });
+    if (slot.kind === "offair") return cardSlot(cards.offair(channel, slot.resume), loc, my, { text: `Off air. On air from ${slot.resume}` });
     if (slot.kind === "card") return cardSlot(cards.continue(), loc, my, { text: "Programmes will continue shortly" });
     const item = slot.item;
     if (loc.remaining < Math.min(MIN_REMAINING, item.duration / 2)) {
@@ -85,8 +96,20 @@ export function createPlayer({ video, card, tap, schedule, onNow, onBadge = () =
     playItem(item, loc, my);
   }
 
-  function playItem(item, loc, my) {
+  /** This device skips the scheduled item: play its substitute plan, then rejoin the shared schedule at the slot end. */
+  function playPlan(slot, mode, my) {
+    const now = Date.now();
+    const seg = segmentAt(substitutePlan(schedule, channel, mode, slot), now);
+    const remaining = Math.max(0, (seg.end - now) / 1000);
+    if (!seg.item || remaining < Math.min(MIN_REMAINING, seg.item.duration / 2)) {
+      return cardSlot(cards.continue(), { remaining }, my, { text: "Programmes will continue shortly" });
+    }
+    playItem(seg.item, { offset: (now - seg.start) / 1000, remaining }, my, seg.cut);
+  }
+
+  function playItem(item, loc, my, cut = false) {
     const slotEnd = Date.now() + loc.remaining * 1000;
+    const slotStart = Date.now() - loc.offset * 1000;
     hideCard();
     onNow({ item });
     onBadge(item.advisory?.rating || null); // badge stays up for the whole programme
@@ -96,8 +119,12 @@ export function createPlayer({ video, card, tap, schedule, onNow, onBadge = () =
 
     video.onloadedmetadata = () => {
       if (my !== token) return;
-      try { video.currentTime = Math.min(loc.offset, Math.max(0, (video.duration || item.duration) - 1)); } catch { /* seek later */ }
+      enableSubs(video, item);
+      // Recompute from the clock now: loading may have taken seconds since the slot was located.
+      const offset = Math.max(0, (Date.now() - slotStart) / 1000);
+      try { video.currentTime = Math.min(offset, Math.max(0, (video.duration || item.duration) - 1)); } catch { /* seek later */ }
     };
+    clearSubs(video);
     video.onplaying = () => { if (my === token) tap.hidden = true; };
     video.onerror = () => my === token && fail(item, slotEnd, my);
     // A file that ends before its slot does: hold a card rather than replay it.
@@ -126,7 +153,7 @@ export function createPlayer({ video, card, tap, schedule, onNow, onBadge = () =
     }, 1000);
     timers.push(watch);
     // Slot end is the authority even if the file runs long.
-    later(() => my === token && sync(), loc.remaining * 1000 + 30);
+    later(() => { if (my !== token) return; if (cut) onCut(); sync(); }, loc.remaining * 1000 + 30);
   }
 
   function fail(item, slotEnd, my) {

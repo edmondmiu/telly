@@ -1,6 +1,7 @@
 import { videoUrl } from "./schedule.js";
 import { skipTo, fmtCounter } from "./tapes.js";
 import { cards } from "./ui.js";
+import { enableSubs, clearSubs } from "./subs.js";
 
 const LABEL = { play: "PLAY ▶", pause: "PAUSE ❚❚", wait: "PLAY ▶ …", stop: "STOP ■" };
 
@@ -23,6 +24,7 @@ export function createAV({ video, card, tap, screen, vcr, vcrState, vcrCount, on
     catch (e) { if (tape && e.name === "NotAllowedError") tap.hidden = false; }
   }
 
+  video.addEventListener("loadedmetadata", () => { if (tape) enableSubs(video, tape); });
   video.addEventListener("playing", () => { if (tape) { setBase("play"); tap.hidden = true; } });
   video.addEventListener("play", () => setBase("play"));
   video.addEventListener("pause", () => { if (tape && !video.ended) setBase("pause"); });
@@ -42,6 +44,7 @@ export function createAV({ video, card, tap, screen, vcr, vcrState, vcrCount, on
     vcr.hidden = false;
     setBase("wait");
     video.muted = muted;
+    clearSubs(video);
     video.src = videoUrl(t);
     video.currentTime = 0;
     count();

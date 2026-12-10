@@ -1,3 +1,4 @@
+import { displayTitle, localParts } from "./day.js";
 const h = (html) => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -91,28 +92,55 @@ export function buildUI(root, channels) {
 
 // Card builders (innerHTML for the on-screen cards). Everything here is drawn by us.
 export const cards = {
-  ident: (ch, item) => `<div class="c-ident"><b class="id-num">${esc(ch.number)}</b><small>${esc(ch.name)}</small><strong>${esc(item.title)}</strong><em>${item.year ? esc(item.year) : ""}</em></div>`,
+  ident: (ch, item) => `<div class="c-ident"><b class="id-num">${esc(ch.number)}</b><small>${esc(ch.name)}</small><strong>${esc(displayTitle(item))}</strong><em>${item.year ? esc(item.year) : ""}</em></div>`,
   announcer: (text, rating) => `<div class="c-announcer"><i class="c-rating r${esc(rating)}">${esc(rating)}</i><strong>${esc(text)}</strong></div>`,
   continue: () => `<div class="c-filler c-continue"><strong>PROGRAMMES WILL<br>CONTINUE SHORTLY</strong><small>Please stand by</small></div>`,
   closedown: (ch, resume) => `<div class="c-closedown">${closedownSvg()}<div class="c-cd-text"><small>${esc(ch.name)}</small><strong>CLOSEDOWN</strong><span>Programmes resume at ${esc(resume)}</span></div></div>`,
+  offair: (ch, resume) => `<div class="c-offair n${esc(ch.number % 12)}">${offairSvg(ch.number)}<div class="c-of-text"><small>${esc(ch.name)}</small><strong>OFF AIR</strong><span>On air from ${esc(resume)}</span></div></div>`,
   filler: () => `<div class="c-filler"><strong>TECHNICAL<br>DIFFICULTIES</strong><small>Please stand by</small></div>`,
   stop: (msg) => `<div class="c-stop"><strong>STOP &#9632;</strong><small>${msg}</small></div>`,
   test: () => `<div class="c-test">${testCardSvg()}<small>NO SIGNAL. RETRYING</small></div>`,
 };
 
+/** Hand angles for the real London time at `ms`. */
+export function clockAngles(ms) {
+  const p = localParts(ms);
+  return { hourDeg: ((p.h % 12) + p.min / 60) * 30, minDeg: (p.min + p.s / 60) * 6 };
+}
+/** Move the hands of an off-air card already on screen to the real time. */
+export function tickOffair(root, ms) {
+  const h = root.querySelector(".hand-h"), m = root.querySelector(".hand-m");
+  if (!h || !m) return;
+  const a = clockAngles(ms);
+  h.setAttribute("transform", `rotate(${a.hourDeg} 160 76)`);
+  m.setAttribute("transform", `rotate(${a.minDeg} 160 76)`);
+}
+
+/** Off-air card: a plain colour field per channel with a drawn clock face (no noise, no picture). Our own artwork. */
+const OFFAIR_HUES = [210, 28, 150, 330, 48, 265, 185, 8, 100, 240, 20, 300];
+function offairSvg(n) {
+  const h = OFFAIR_HUES[(n - 1) % OFFAIR_HUES.length];
+  const { hourDeg, minDeg } = clockAngles(Date.now());
+  const hands = `<g stroke="hsl(${h} 40% 85%)" stroke-width="3" stroke-linecap="round"><path class="hand-h" d="M160 76v-30" transform="rotate(${hourDeg} 160 76)"/><path class="hand-m" d="M160 76v-42" stroke-width="2" transform="rotate(${minDeg} 160 76)"/></g>`;
+  const ticks = Array.from({ length: 12 }, (_, i) => `<path d="M160 22v${i % 3 === 0 ? 9 : 5}" transform="rotate(${i * 30} 160 76)"/>`).join("");
+  return `<svg viewBox="0 0 320 190" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+    <g fill="none" stroke="hsl(${h} 40% 80%)" stroke-opacity=".7" stroke-width="2"><circle cx="160" cy="76" r="56"/>${ticks}</g>${hands}
+    <circle cx="160" cy="76" r="4" fill="hsl(${h} 40% 85%)"/>
+    <rect x="40" y="168" width="240" height="6" rx="3" fill="hsl(${h} 45% 55%)" opacity=".6"/>
+  </svg>`;
+}
+
 /** Our own closedown card: dusk gradient, rings and a row of colour tabs. Not any broadcaster's test card. */
 function closedownSvg() {
   const tabs = ["#e8c14a", "#3fb6b0", "#7fbf4d", "#c7569a", "#d4573a", "#4a69c9"];
-  const t = tabs.map((c, i) => `<rect x="${40 + i * 40}" y="196" width="36" height="14" rx="2" fill="${c}"/>`).join("");
-  return `<svg viewBox="0 0 320 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <defs><radialGradient id="cdg" cx="50%" cy="46%" r="70%"><stop offset="0" stop-color="#27406b"/><stop offset="1" stop-color="#0a1226"/></radialGradient></defs>
-    <rect width="320" height="240" fill="url(#cdg)"/>
+  const t = tabs.map((c, i) => `<rect x="${40 + i * 40}" y="170" width="36" height="12" rx="2" fill="${c}"/>`).join("");
+  return `<svg viewBox="0 0 320 190" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
     <g fill="none" stroke="#e8d9a8" stroke-opacity=".55">
-      <circle cx="160" cy="100" r="78" stroke-width="1.5"/><circle cx="160" cy="100" r="58" stroke-width="1"/>
-      <circle cx="160" cy="100" r="38" stroke-width="1"/><circle cx="160" cy="100" r="18" stroke-width="1"/>
-      <path d="M82 100h156M160 22v156" stroke-width=".8"/>
+      <circle cx="160" cy="82" r="68" stroke-width="1.5"/><circle cx="160" cy="82" r="50" stroke-width="1"/>
+      <circle cx="160" cy="82" r="32" stroke-width="1"/><circle cx="160" cy="82" r="15" stroke-width="1"/>
+      <path d="M92 82h136M160 12v140" stroke-width=".8"/>
     </g>
-    <circle cx="160" cy="100" r="6" fill="#e8d9a8"/>${t}
+    <circle cx="160" cy="82" r="6" fill="#e8d9a8"/>${t}
   </svg>`;
 }
 

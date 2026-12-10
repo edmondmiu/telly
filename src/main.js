@@ -1,12 +1,12 @@
 import "./style.css";
-import { buildUI } from "./ui.js";
+import { buildUI, tickOffair } from "./ui.js";
 import { createEffects } from "./effects.js";
 import { createPlayer } from "./player.js";
 import { createTeletext } from "./teletext.js";
 import { createAV } from "./av.js";
 import { createSettings } from "./settings.js";
 import { parseTapeParam, buildShelf, findTape } from "./tapes.js";
-import { prepare, createDigitEntry, DIGIT_WINDOW_MS } from "./day.js";
+import { prepare, displayTitle, locate, skipsItem, createDigitEntry, DIGIT_WINDOW_MS } from "./day.js";
 
 async function boot() {
   const root = document.getElementById("app");
@@ -31,6 +31,8 @@ async function boot() {
     video: ui.video, card: ui.card, tap: ui.tap, schedule, onNow: showNow,
     onBadge: (r) => { ui.badge.hidden = !r; ui.badge.textContent = r || ""; ui.badge.className = "badge" + (r ? ` r${r}` : ""); },
     onTone: (on) => fx.setTone(on),
+    getAdvisory: () => settings.get("advisory"),
+    onCut: () => fx.staticBurst(450),
   });
   const av = createAV({ video: ui.video, card: ui.card, tap: ui.tap, screen: ui.screen, vcr: ui.vcr, vcrState: ui.vcrState, vcrCount: ui.vcrCount, onNow: showNow });
   // Tuning: static covers the screen from the moment a film starts loading until its picture arrives.
@@ -43,6 +45,14 @@ async function boot() {
   v.addEventListener("seeked", () => { if (v.readyState >= 2) tuned(); });
   v.addEventListener("canplay", () => { if (v.paused) tuned(); });
   const settings = createSettings();
+  // A change of advisory only matters when the item on now flips between shown and skipped.
+  settings.onChange((k, now, was) => {
+    if (k !== "advisory" || !player.channel) return;
+    const { slot } = locate(schedule, player.channel, Date.now());
+    const it = slot.kind === "item" && !slot.filler ? slot.item : slot.next;
+    if (it && skipsItem(was, it) !== skipsItem(now, it)) player.sync();
+  });
+  setInterval(() => tickOffair(ui.card, Date.now()), 15000);
   const tt = createTeletext({
     settings,
     el: ui.guide, channels, shelf: buildShelf(channels, ads), schedule,
@@ -60,7 +70,7 @@ async function boot() {
       const yr = item.year ? ` (${esc(item.year)})` : "";
       const label = trouble ? "Technical difficulties" : upcoming ? "Next" : "Now";
       const rate = item.advisory ? ` [${esc(item.advisory.rating)}]` : "";
-      const what = item.kind === "ad" ? "ADVERTISEMENT BREAK" : `&ldquo;${esc(item.title)}&rdquo;${yr}${rate}`;
+      const what = item.kind === "ad" ? "ADVERTISEMENT BREAK" : `&ldquo;${esc(displayTitle(item))}&rdquo;${yr}${rate}`;
       ui.now.innerHTML = `<span>${item.kind === "ad" ? "" : label + ": "}${what}</span> <a href="${esc(item.archiveUrl)}" target="_blank" rel="noopener">via archive.org</a>`;
     } else ui.now.textContent = trouble ? "No signal. Retrying every minute." : " ";
   }

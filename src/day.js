@@ -79,6 +79,9 @@ export function watershedOk(startMs) {
 }
 export const isRated = (item) => !!(item && item.advisory && (item.advisory.rating === "15" || item.advisory.rating === "18"));
 
+/** Any advisory at all (PG, 15, 18): gets an announcer card and a corner badge. Only 15 and 18 are watershed-restricted (isRated). */
+export const hasAdvisory = (item) => !!(item && item.advisory && ["PG", "15", "18"].includes(item.advisory.rating));
+
 /** May `item` start at `startMs`? (Unrated items always may.) */
 export const mayStart = (item, startMs) => !isRated(item) || watershedOk(startMs);
 
@@ -89,7 +92,9 @@ export function fits(durationSec, startMs, endMs, overrun = OVERRUN) {
 }
 
 /** "The following programme contains ... Suitable for adults." */
-export const announcerText = (item) => `The following programme contains ${item.advisory.reason}. Suitable for adults.`;
+export const announcerText = (item) => item.advisory.rating === "PG"
+  ? `This episode deals with ${item.advisory.reason}. Parents may wish to watch with children.`
+  : `The following programme contains ${item.advisory.reason}. Suitable for adults.`;
 
 // ---- seeded randomness ------------------------------------------------------
 export function hash(str) { // FNV-1a, 32 bit
@@ -113,16 +118,55 @@ export function shuffled(arr, seed) {
   return a;
 }
 
+// ---- series strands ----------------------------------------------------------
+export const STRAND_EPOCH = "2026-01-01";
+const dayNum = (key) => { const k = partsOfKey(key); return Math.round(Date.UTC(k.y, k.m - 1, k.d) / 86400000); };
+
+/** How many days in [fromKey, toKey) fall on one of `days` (0 = Sunday). Negative when toKey is earlier. */
+export function countWeekdays(fromKey, toKey, days) {
+  const a = dayNum(fromKey), b = dayNum(toKey);
+  if (b < a) return -countWeekdays(toKey, fromKey, days);
+  const total = b - a, weeks = Math.floor(total / 7);
+  let n = weeks * days.length;
+  for (let d = a + weeks * 7; d < b; d++) if (days.includes(new Date(d * 86400000).getUTCDay())) n++;
+  return n;
+}
+
+/** The episode a strand shows on broadcast day `key`: the Nth broadcast since the epoch, modulo the series length. */
+export function strandEpisode(episodes, strand, key) {
+  if (!episodes || !episodes.length) return null;
+  const n = countWeekdays(STRAND_EPOCH, key, strand.days || [0, 1, 2, 3, 4, 5, 6]) + (strand.offset || 0);
+  return episodes[((n % episodes.length) + episodes.length) % episodes.length];
+}
+
+/** "Minder S2E3: Title" for an episode, else the plain title. Strips a "Series: S2E3" prefix left in the title. */
+export function displayTitle(item) {
+  if (!item) return "";
+  if (!item.series || item.episode == null) return item.title;
+  const esc = item.series.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const rest = String(item.title || "").replace(new RegExp(`^${esc}\\s*[:\\-]?\\s*(S\\d+\\s*E\\d+)?\\s*[:\\-]?\\s*`, "i"), "").trim();
+  if (item.season == null) return rest ? `${item.series}: ${rest}` : item.series; // no season known: no SxEy code
+  const code = `S${item.season}E${item.episode}`;
+  return rest ? `${item.series} ${code}: ${rest}` : `${item.series} ${code}`;
+}
+
 // ---- context ----------------------------------------------------------------
 /** Index the data once: uid -> item, plus a cache of built days. `data` is the parsed channels.json. */
 export function prepare(data) {
   const items = new Map();
   for (const c of data.channels) for (const it of c.items || []) items.set(it.uid, it);
   for (const a of data.ads || []) items.set(a.uid, a);
-  return { data, items, pools: data.pools || {}, ads: (data.ads || []).map((a) => a.uid), cache: new Map() };
+  const series = new Map();
+  for (const c of data.channels) for (const it of c.items || []) {
+    if (!it.series || it.episode == null) continue;
+    if (!series.has(it.series)) series.set(it.series, []);
+    series.get(it.series).push(it);
+  }
+  for (const list of series.values()) list.sort((a, b) => (a.season ?? 0) - (b.season ?? 0) || a.episode - b.episode || (a.uid < b.uid ? -1 : 1));
+  return { data, items, series, pools: data.pools || {}, ads: (data.ads || []).map((a) => a.uid), cache: new Map() };
 }
 
-const poolItems = (ctx, names) => {
+export const poolItems = (ctx, names) => {
   const seen = new Set(), out = [];
   for (const n of names || []) for (const u of ctx.pools[n] || []) {
     const it = ctx.items.get(u);
@@ -152,6 +196,19 @@ export function buildDay(ctx, channel, key) {
   const { start: dayStart, end: dayEnd } = dayBounds(key);
   const seed = hash(`${channel.number}|${key}`);
   const parts = daypartsFor(channel, key);
+  // Strands: fixed-time episodes placed first; programmes fill the gaps around them.
+  const strands = [];
+  for (const st of channel.strands || []) {
+    if (st.days && !st.days.includes(dayBounds(key).weekday)) continue;
+    const item = strandEpisode(ctx.series && ctx.series.get(st.series), st, key);
+    if (!item) continue;
+    const at = clockToMs(key, st.time);
+    const lead = (IDENT_SECONDS + (hasAdvisory(item) ? ANNOUNCER_SECONDS : 0)) * 1000;
+    if (!mayStart(item, at) || at + item.duration * 1000 > dayEnd || at - lead < dayStart) continue;
+    strands.push({ item, at, lead, barrier: at - lead, placed: false });
+  }
+  strands.sort((a, b) => a.barrier - b.barrier);
+  const strandUids = new Set(strands.map((s) => s.item.uid));
   const adOrder = shuffled(ctx.ads.map((u) => ctx.items.get(u)).filter(Boolean), seed ^ 0xa11);
   let adCursor = 0;
   const slots = [];
@@ -174,54 +231,71 @@ export function buildDay(ctx, channel, key) {
   for (const part of parts) {
     if (cursor >= part.endMs) continue;
     if (cursor < part.startMs) push({ kind: "card", start: cursor, end: part.startMs, part: part.name });
+    if (part.closedown || part.offair) for (const s of strands) if (!s.placed && s.barrier < part.endMs) s.placed = true; // never inside off-air time
+    if (part.offair) { push({ kind: "offair", start: cursor, end: part.endMs, resume: part.resume, part: part.name }); continue; }
     if (part.closedown) { push({ kind: "closedown", start: cursor, end: part.endMs, resume: part.end, part: part.name }); continue; }
 
-    const order = shuffled(poolItems(ctx, part.pools), seed ^ hash(part.name + part.start));
+    const order = shuffled(poolItems(ctx, part.pools), seed ^ hash(part.name + part.start)).filter((it) => !strandUids.has(it.uid));
     const fillers = shuffled(poolItems(ctx, part.fillers ? [part.fillers] : []), seed ^ hash("f" + part.start));
     let fillerPtr = 0;
     const limit = Math.min(part.endMs, dayEnd);
 
     for (let guard = 0; cursor < part.endMs - 1 * MS && guard < 20000; guard++) {
-      if (part.ads && lastWasProgramme && sinceBreak >= AD_EVERY_SECONDS && part.endMs - cursor > 360 * MS) {
+      const nextStrand = strands.find((s) => !s.placed && s.barrier < part.endMs);
+      if (nextStrand && cursor >= nextStrand.barrier) { // due: it starts now, or as soon as the programme before it ended
+        nextStrand.placed = true;
+        const it = nextStrand.item, rated = hasAdvisory(it);
+        if (!mayStart(it, cursor + nextStrand.lead) || cursor + nextStrand.lead + it.duration * MS > dayEnd) continue;
+        push({ kind: "ident", start: cursor, end: cursor + IDENT_SECONDS * MS, next: it, part: part.name });
+        if (rated) push({ kind: "announcer", start: cursor, end: cursor + ANNOUNCER_SECONDS * MS, next: it, rating: it.advisory.rating, text: announcerText(it), part: part.name });
+        push({ kind: "item", strand: true, start: cursor, end: cursor + it.duration * MS, item: it, part: part.name });
+        sinceBreak += it.duration; lastWasProgramme = true;
+        continue;
+      }
+      // A programme may never run into a strand: the next strand's start (any part) is a hard stop.
+      const hard = (strands.find((s) => !s.placed && s.barrier > cursor) || { barrier: Infinity }).barrier;
+      const effEnd = nextStrand ? Math.min(part.endMs, nextStrand.barrier) : part.endMs; // programmes must fit before a strand
+      if (part.ads && lastWasProgramme && sinceBreak >= AD_EVERY_SECONDS && Math.min(effEnd, hard) - cursor > 360 * MS) {
         makeBreak(part); sinceBreak = 0; lastWasProgramme = false; continue;
       }
       // Pick the next programme: first unused one that may start now and fits the daypart.
-      const attempt = () => {
+      const attempt = (ov = part.overrun) => {
         let anyUnused = false;
         for (const it of order) {
           if (used.has(it.uid)) continue;
           anyUnused = true;
-          const ps = cursor + IDENT_SECONDS * MS + (isRated(it) ? ANNOUNCER_SECONDS * MS : 0);
-          if (!mayStart(it, ps) || !fits(it.duration, ps, part.endMs, part.overrun) || ps + it.duration * MS > dayEnd) continue;
+          const ps = cursor + IDENT_SECONDS * MS + (hasAdvisory(it) ? ANNOUNCER_SECONDS * MS : 0);
+          if (!mayStart(it, ps) || !fits(it.duration, ps, effEnd, ov) || ps + it.duration * MS > Math.min(dayEnd, hard)) continue;
           return { it, ps };
         }
         return anyUnused ? null : undefined;
       };
       let pick = attempt();
       if (pick === undefined) { for (const it of order) used.delete(it.uid); pick = attempt(); } // pool exhausted: cycle
-      if (!pick && part.endMs - cursor > 600 * MS) { // nothing unused fits: repeat before showing a long gap
+      if (!pick && effEnd - cursor > 600 * MS) { // nothing unused fits: repeat before showing a long gap
         for (const it of order) {
-          const ps = cursor + IDENT_SECONDS * MS + (isRated(it) ? ANNOUNCER_SECONDS * MS : 0);
-          if (mayStart(it, ps) && fits(it.duration, ps, part.endMs, part.overrun) && ps + it.duration * MS <= dayEnd) { pick = { it, ps }; break; }
+          const ps = cursor + IDENT_SECONDS * MS + (hasAdvisory(it) ? ANNOUNCER_SECONDS * MS : 0);
+          if (mayStart(it, ps) && fits(it.duration, ps, effEnd, part.overrun) && ps + it.duration * MS <= Math.min(dayEnd, hard)) { pick = { it, ps }; break; }
         }
       }
       if (pick) {
         const { it } = pick;
         push({ kind: "ident", start: cursor, end: cursor + IDENT_SECONDS * MS, next: it, part: part.name });
-        if (isRated(it)) push({ kind: "announcer", start: cursor, end: cursor + ANNOUNCER_SECONDS * MS, next: it, rating: it.advisory.rating, text: announcerText(it), part: part.name });
+        if (hasAdvisory(it)) push({ kind: "announcer", start: cursor, end: cursor + ANNOUNCER_SECONDS * MS, next: it, rating: it.advisory.rating, text: announcerText(it), part: part.name });
         push({ kind: "item", start: cursor, end: cursor + it.duration * MS, item: it, part: part.name });
         used.add(it.uid); sinceBreak += it.duration; lastWasProgramme = true;
         continue;
       }
       // No programme fits: a filler that fits, else a card to the end of the daypart.
-      const remaining = limit - cursor;
+      const stopAt = Math.min(limit, effEnd, hard);
+      const remaining = stopAt - cursor;
       let f = null;
       for (let k = 0; k < fillers.length && !f; k++) {
         const c = fillers[(fillerPtr + k) % fillers.length];
         if (c.duration * MS <= remaining && c.duration >= 1) { f = c; fillerPtr = (fillerPtr + k + 1) % fillers.length; }
       }
       if (f) { push({ kind: "item", filler: true, start: cursor, end: cursor + f.duration * MS, item: f, part: part.name }); lastWasProgramme = false; continue; }
-      push({ kind: "card", start: cursor, end: Math.max(limit, cursor + MS), part: part.name });
+      push({ kind: "card", start: cursor, end: Math.max(stopAt, cursor + MS), part: part.name });
       lastWasProgramme = false;
     }
   }
@@ -257,21 +331,25 @@ export function slotAfter(ctx, channel, day, index) {
  * Consecutive ad slots collapse to one "Advertisements" row, consecutive fillers/cards to one "Interlude".
  * Row: { start, end, title, kind: "programme"|"ads"|"interlude"|"closedown", now, progress?, rating?, uid? }
  */
-export function guideRowsAt(ctx, channel, nowMs, count) {
+export function guideRowsAt(ctx, channel, nowMs, count, mode = "all") {
   const loc = locate(ctx, channel, nowMs);
   let day = loc.day, i = loc.index;
   const rows = [];
   const add = (row) => {
     const last = rows[rows.length - 1];
-    if (last && last.kind === row.kind && (row.kind === "ads" || row.kind === "interlude")) { last.end = row.end; return; }
+    if (last && last.kind === row.kind && (row.kind === "ads" || row.kind === "interlude" || row.kind === "offair")) { last.end = row.end; return; }
     rows.push(row);
   };
   for (let n = 0; n < 400 && rows.length < count + 1; n++) {
     const s = day.slots[i];
     const isNow = s.start <= nowMs && nowMs < s.end;
-    if (s.kind === "item" && !s.filler) add({ kind: "programme", start: s.start, end: s.end, title: s.item.title, uid: s.item.uid, rating: s.item.advisory ? s.item.advisory.rating : null, now: isNow, progress: isNow ? (nowMs - s.start) / (s.end - s.start) : 0 });
+    if (s.kind === "item" && !s.filler && mode !== "all" && skipsItem(mode, s.item)) {
+      const seg = (substitutePlan(ctx, channel, mode, s).find((x) => x.item) || {}).item;
+      add({ kind: "programme", start: s.start, end: s.end, title: seg ? displayTitle(seg) : "Family viewing alternative", uid: seg ? seg.uid : undefined, rating: seg && seg.advisory ? seg.advisory.rating : null, now: isNow, progress: isNow ? (nowMs - s.start) / (s.end - s.start) : 0 });
+    } else if (s.kind === "item" && !s.filler) add({ kind: "programme", start: s.start, end: s.end, title: displayTitle(s.item), uid: s.item.uid, rating: s.item.advisory ? s.item.advisory.rating : null, now: isNow, progress: isNow ? (nowMs - s.start) / (s.end - s.start) : 0 });
     else if (s.kind === "ad") add({ kind: "ads", start: s.start, end: s.end, title: "Advertisements", now: isNow, progress: isNow ? (nowMs - s.start) / (s.end - s.start) : 0 });
     else if (s.kind === "item" || s.kind === "card") add({ kind: "interlude", start: s.start, end: s.end, title: "Interlude", now: isNow, progress: 0 });
+    else if (s.kind === "offair") add({ kind: "offair", start: s.start, end: s.end, title: `Off air. On air from ${s.resume}`, now: isNow, progress: 0 });
     else if (s.kind === "closedown") add({ kind: "closedown", start: s.start, end: s.end, title: `Closedown. Programmes resume at ${s.resume}`, now: isNow, progress: 0 });
     i++;
     if (i >= day.slots.length) { day = getDay(ctx, channel, nextKey(day.key)); i = 0; }
@@ -305,3 +383,6 @@ export function createDigitEntry(isChannel) {
     reset() { first = null; },
   };
 }
+
+export { skipsItem, substitutePlan, segmentAt, nextAllowedEpisode } from "./advisory.js";
+import { skipsItem, substitutePlan } from "./advisory.js";

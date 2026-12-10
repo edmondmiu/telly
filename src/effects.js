@@ -57,12 +57,13 @@ export function createEffects({ staticCanvas, grain }) {
         const ch = noiseBuf.getChannelData(0);
         for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
       }
-      if (audio.state === "suspended") audio.resume();
+      if (audio.state !== "running") audio.resume().catch(() => {});
     } catch { /* no audio is fine */ }
   }
 
   function noiseBurst(ms) {
     if (!audio || !noiseBuf) return;
+    if (audio.state !== "running") audio.resume().catch(() => {}); // iPad lock suspends the context (iOS also reports "interrupted")
     const src = audio.createBufferSource();
     src.buffer = noiseBuf;
     const env = audio.createGain();
@@ -83,6 +84,7 @@ export function createEffects({ staticCanvas, grain }) {
   /** Quiet 1 kHz sine for the closedown card. Respects mute; off when `on` is false. */
   function setTone(on) {
     toneWanted = on;
+    if (on && audio && audio.state !== "running") audio.resume().catch(() => {});
     if (!on) {
       if (tone) { try { tone.o.stop(); } catch { /* already stopped */ } tone.o.disconnect(); tone.g.disconnect(); tone = null; }
       return;
