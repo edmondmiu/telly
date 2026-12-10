@@ -14,6 +14,7 @@ export function buildUI(root, channels) {
     <h1 class="wordmark">TELLY</h1>
     <nav>
       <button class="pill" id="guide-btn">Guide</button>
+      <button class="pill" id="settings-btn" aria-label="Settings"><span class="lbl">Settings</span><span class="ico" aria-hidden="true">&#9881;</span></button>
       <button class="pill" id="about-btn">About</button>
       <button class="pill" id="mute-btn" aria-pressed="false">Mute</button>
     </nav>
@@ -81,7 +82,7 @@ export function buildUI(root, channels) {
   return {
     screen: $("screen"), picture: $("picture"), video: $("video"), card: $("card"), staticCanvas: $("static"),
     grain: $("grain"), osd: $("osd"), osdCh: $("osd-ch"), osdName: $("osd-name"), tap: $("tap"), offmsg: $("offmsg"),
-    now: $("now"), aboutBtn: $("about-btn"), guide: $("guide"), guideBtn: $("guide-btn"), rGuide: $("r-guide"), rText: $("r-text"), rAv: $("r-av"), rRew: $("r-rew"), rPp: $("r-pp"), rFf: $("r-ff"), rEject: $("r-eject"), vcr: $("vcr"), vcrState: $("vcr-state"), vcrCount: $("vcr-count"), offmsgText: $("offmsg-text"), muteBtn: $("mute-btn"),
+    now: $("now"), aboutBtn: $("about-btn"), guide: $("guide"), guideBtn: $("guide-btn"), rGuide: $("r-guide"), rText: $("r-text"), rAv: $("r-av"), rRew: $("r-rew"), rPp: $("r-pp"), rFf: $("r-ff"), rEject: $("r-eject"), vcr: $("vcr"), vcrState: $("vcr-state"), vcrCount: $("vcr-count"), offmsgText: $("offmsg-text"), muteBtn: $("mute-btn"), settingsBtn: $("settings-btn"),
     knobCh: $("knob-ch"), knobVol: $("knob-vol"), knobPwr: $("knob-pwr"), dial: root.querySelector(".dial"),
     rPrev: $("r-prev"), rNext: $("r-next"), rPwr: $("r-pwr"), digitBtns: [...root.querySelectorAll(".digit")],
   };

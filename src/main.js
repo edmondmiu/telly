@@ -4,6 +4,7 @@ import { createEffects } from "./effects.js";
 import { createPlayer } from "./player.js";
 import { createTeletext } from "./teletext.js";
 import { createAV } from "./av.js";
+import { createSettings } from "./settings.js";
 import { parseTapeParam, buildShelf, findTape } from "./tapes.js";
 
 async function boot() {
@@ -26,7 +27,9 @@ async function boot() {
 
   const player = createPlayer({ video: ui.video, card: ui.card, tap: ui.tap, epochMs, onNow: showNow });
   const av = createAV({ video: ui.video, card: ui.card, tap: ui.tap, screen: ui.screen, vcr: ui.vcr, vcrState: ui.vcrState, vcrCount: ui.vcrCount, onNow: showNow });
+  const settings = createSettings();
   const tt = createTeletext({
+    settings,
     el: ui.guide, channels, shelf: buildShelf(channels), epochMs,
     getChannelIndex: () => index,
     onTune: (i) => direct(channels[i].number),
@@ -141,6 +144,7 @@ async function boot() {
   ui.rText.onclick = tt.toggleText;
   ui.rAv.onclick = () => tt.openTapes();
   ui.aboutBtn.onclick = tt.openAbout;
+  ui.settingsBtn.onclick = tt.openSettings;
   ui.rRew.onclick = () => av.skip(-1);
   ui.rFf.onclick = () => av.skip(1);
   ui.rPp.onclick = () => av.toggle();

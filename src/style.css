@@ -299,3 +299,17 @@ body.is-av .rav { display: grid; }
 }
 
 button { touch-action: manipulation; }
+
+/* Settings (P190) */
+body.no-filter .layer { display: none; }
+body.no-filter .picture.roll { animation: none; }
+.tt-row.setting .tt-state { font-weight: 700; }
+#settings-btn .ico { display: none; }
+@media (max-width: 600px) {
+  #settings-btn .lbl { display: none; }
+  #settings-btn .ico { display: inline; font-size: 17px; line-height: 1; }
+}
+@media (max-width: 600px) {
+  header nav { gap: 6px; }
+  .pill { padding-left: 11px; padding-right: 11px; }
+}

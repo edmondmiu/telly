@@ -81,6 +81,7 @@ export function createEffects({ staticCanvas, grain }) {
 
   /** Static picture plus noise for `ms`, then resolve. */
   function staticBurst(ms) {
+    if (document.body.classList.contains("no-static")) return new Promise((res) => setTimeout(res, 120));
     showStatic();
     noiseBurst(ms);
     return new Promise((res) => setTimeout(() => { hideStatic(); res(); }, ms));

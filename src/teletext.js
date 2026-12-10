@@ -1,3 +1,4 @@
+import { SETTINGS } from "./settings.js";
 import { guideAt, guideRows } from "./schedule.js";
 import { fmtLength } from "./tapes.js";
 import { IDENT_GAP, TAKEDOWN_EMAIL, SOURCE_URL } from "./config.js";
@@ -23,11 +24,11 @@ export function bar(progress, cells = 10) {
 
 /**
  * One teletext overlay with pages:
- * P100 index, P101.. a guide page per channel, P150 ON TAPE, P199 About.
+ * P100 index, P101.. a guide page per channel, P150 ON TAPE, P190 Settings, P199 About.
  * Navigation is by tapping rows and the prev/next buttons. No number entry.
  */
-export function createTeletext({ el, channels, shelf, epochMs, getChannelIndex, onTune, onTape }) {
-  const pages = [100, ...channels.map((c) => 100 + c.number), 150, 199];
+export function createTeletext({ settings, el, channels, shelf, epochMs, getChannelIndex, onTune, onTape }) {
+  const pages = [100, ...channels.map((c) => 100 + c.number), 150, 190, 199];
   let page = 100, tab = 0, timer = 0, clockTimer = 0;
   const chanOf = (p) => channels.findIndex((c) => 100 + c.number === p);
   const sourceLink = /^https?:/.test(SOURCE_URL) ? `<p class="small"><a href="${esc(SOURCE_URL)}" target="_blank" rel="noopener">Source code</a></p>` : "";
@@ -56,6 +57,7 @@ export function createTeletext({ el, channels, shelf, epochMs, getChannelIndex, 
     }).join("");
     return rows
       + `<button class="tt-row" data-go="150">${rowHead(150, "ON TAPE", 0)}<span class="tt-line c-dim">Pick a tape and play it from the start</span></button>`
+      + `<button class="tt-row" data-go="190">${rowHead(190, "SETTINGS", 2)}<span class="tt-line c-dim">Screen filter, channel static</span></button>`
       + `<button class="tt-row" data-go="199">${rowHead(199, "ABOUT", 1)}<span class="tt-line c-dim">About, takedown</span></button>`;
   }
 
@@ -74,6 +76,13 @@ export function createTeletext({ el, channels, shelf, epochMs, getChannelIndex, 
     return `<div class="tt-tabs">${tabs}</div>${rows}`;
   }
 
+  function settingsPage() {
+    return SETTINGS.map((o, i) => {
+      const on = settings.get(o.key);
+      return `<button class="tt-row setting" data-set="${o.key}" aria-pressed="${on}">${rowHead(on ? "ON" : "OFF", o.label, i + 2)}<span class="tt-line c-dim">${esc(on ? o.on : o.off)}. Tap to turn ${on ? "off" : "on"}.</span></button>`;
+    }).join("") + `<div class="tt-text"><p class="small">Saved on this device only.</p></div>`;
+  }
+
   function aboutPage() {
     return `<div class="tt-text">
       <p>A retro telly. Old films play on a fixed schedule, so everyone who tunes in sees the same thing at the same moment. Everything plays from the Internet Archive.</p>
@@ -84,13 +93,14 @@ export function createTeletext({ el, channels, shelf, epochMs, getChannelIndex, 
       ${sourceLink}</div>`;
   }
 
-  const titles = { 100: "TELLY TEXT", 150: "ON TAPE", 199: "ABOUT" };
+  const titles = { 100: "TELLY TEXT", 150: "ON TAPE", 190: "SETTINGS", 199: "ABOUT" };
   function render(keepScroll) {
     const now = Date.now();
     const top = list.scrollTop;
     let body;
     if (page === 100) body = indexPage(now);
     else if (page === 150) body = tapePage();
+    else if (page === 190) body = settingsPage();
     else if (page === 199) body = aboutPage();
     else body = channelPage(chanOf(page), now);
     list.innerHTML = body;
@@ -119,9 +129,10 @@ export function createTeletext({ el, channels, shelf, epochMs, getChannelIndex, 
   const toggleAt = (p) => (isOpen() && page === p ? close() : open(p));
 
   list.addEventListener("click", (e) => {
-    const t = e.target.closest("[data-go],[data-tune],[data-tape],[data-tab]");
+    const t = e.target.closest("[data-go],[data-tune],[data-tape],[data-tab],[data-set]");
     if (!t) return;
     if (t.dataset.go) { page = Number(t.dataset.go); render(false); }
+    else if (t.dataset.set) { settings.toggle(t.dataset.set); render(true); }
     else if (t.dataset.tab) { tab = Number(t.dataset.tab); render(false); }
     else if (t.dataset.tune) { close(); onTune(Number(t.dataset.tune)); }
     else if (t.dataset.tape) { close(); onTape(t.dataset.tape); }
@@ -131,5 +142,5 @@ export function createTeletext({ el, channels, shelf, epochMs, getChannelIndex, 
   $("tt-next").onclick = () => step(1);
   el.addEventListener("click", (e) => { if (e.target === el) close(); });
 
-  return { open, close, isOpen, step, guidePage, toggleAt, toggleText: () => toggleAt(100), toggleGuide: () => toggleAt(guidePage()), openTapes: () => open(150), openAbout: () => open(199) };
+  return { open, close, isOpen, step, guidePage, toggleAt, toggleText: () => toggleAt(100), toggleGuide: () => toggleAt(guidePage()), openTapes: () => open(150), openAbout: () => open(199), openSettings: () => open(190) };
 }
