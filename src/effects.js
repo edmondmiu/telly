@@ -14,7 +14,7 @@ function paintNoise(canvas, alpha = 255, contrast = 1) {
 
 export function createEffects({ staticCanvas, grain }) {
   let audio = null, gain = null, noiseBuf = null;
-  let muted = false, staticRaf = 0, grainTimer = 0;
+  let muted = false, staticRaf = 0, grainTimer = 0, loading = false, bursting = false;
   const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // Faint animated grain at about 12 fps; cheap on a tiny canvas.
@@ -82,10 +82,18 @@ export function createEffects({ staticCanvas, grain }) {
   /** Static picture plus noise for `ms`, then resolve. */
   function staticBurst(ms) {
     if (document.body.classList.contains("no-static")) return new Promise((res) => setTimeout(res, 120));
+    bursting = true;
     showStatic();
     noiseBurst(ms);
-    return new Promise((res) => setTimeout(() => { hideStatic(); res(); }, ms));
+    return new Promise((res) => setTimeout(() => { bursting = false; if (!loading) hideStatic(); res(); }, ms));
   }
 
-  return { startGrain, stopGrain, showStatic, hideStatic, staticBurst, initAudio, setMuted };
+  /** Static stays on screen while the picture is loading (tuning), silently. */
+  function setLoading(v) {
+    if (v === loading) return;
+    loading = v;
+    if (v) showStatic(); else if (!bursting) hideStatic();
+  }
+
+  return { startGrain, stopGrain, showStatic, hideStatic, staticBurst, setLoading, initAudio, setMuted };
 }

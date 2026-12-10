@@ -27,6 +27,15 @@ async function boot() {
 
   const player = createPlayer({ video: ui.video, card: ui.card, tap: ui.tap, epochMs, onNow: showNow });
   const av = createAV({ video: ui.video, card: ui.card, tap: ui.tap, screen: ui.screen, vcr: ui.vcr, vcrState: ui.vcrState, vcrCount: ui.vcrCount, onNow: showNow });
+  // Tuning: static covers the screen from the moment a film starts loading until its picture arrives.
+  const v = ui.video;
+  const hasSrc = () => !!v.getAttribute("src");
+  const tuning = () => fx.setLoading(on && hasSrc());
+  const tuned = () => fx.setLoading(false);
+  ["loadstart", "waiting", "seeking", "stalled"].forEach((e) => v.addEventListener(e, () => { if (e !== "stalled" || v.readyState < 3) tuning(); }));
+  ["playing", "emptied", "error"].forEach((e) => v.addEventListener(e, tuned));
+  v.addEventListener("seeked", () => { if (v.readyState >= 2) tuned(); });
+  v.addEventListener("canplay", () => { if (v.paused) tuned(); });
   const settings = createSettings();
   const tt = createTeletext({
     settings,
