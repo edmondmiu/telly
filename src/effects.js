@@ -13,7 +13,7 @@ function paintNoise(canvas, alpha = 255, contrast = 1) {
 }
 
 export function createEffects({ staticCanvas, grain }) {
-  let audio = null, gain = null, noiseBuf = null;
+  let audio = null, gain = null, noiseBuf = null, tone = null, toneWanted = false;
   let muted = false, staticRaf = 0, grainTimer = 0, loading = false, bursting = false;
   const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -77,6 +77,25 @@ export function createEffects({ staticCanvas, grain }) {
   function setMuted(m) {
     muted = m;
     if (gain) gain.gain.value = m ? 0 : 0.18;
+    if (tone) tone.g.gain.value = m ? 0 : 0.03;
+  }
+
+  /** Quiet 1 kHz sine for the closedown card. Respects mute; off when `on` is false. */
+  function setTone(on) {
+    toneWanted = on;
+    if (!on) {
+      if (tone) { try { tone.o.stop(); } catch { /* already stopped */ } tone.o.disconnect(); tone.g.disconnect(); tone = null; }
+      return;
+    }
+    if (tone || !audio) return;
+    try {
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.type = "sine"; o.frequency.value = 1000;
+      g.gain.value = muted ? 0 : 0.03;
+      o.connect(g).connect(audio.destination);
+      o.start();
+      tone = { o, g };
+    } catch { /* no audio is fine */ }
   }
 
   /** Static picture plus noise for `ms`, then resolve. */
@@ -95,5 +114,5 @@ export function createEffects({ staticCanvas, grain }) {
     if (v) showStatic(); else if (!bursting) hideStatic();
   }
 
-  return { startGrain, stopGrain, showStatic, hideStatic, staticBurst, setLoading, initAudio, setMuted };
+  return { startGrain, stopGrain, showStatic, hideStatic, staticBurst, setLoading, initAudio, setMuted, setTone };
 }

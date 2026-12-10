@@ -6,6 +6,7 @@ import { createTeletext } from "./teletext.js";
 import { createAV } from "./av.js";
 import { createSettings } from "./settings.js";
 import { parseTapeParam, buildShelf, findTape } from "./tapes.js";
+import { prepare, createDigitEntry, DIGIT_WINDOW_MS } from "./day.js";
 
 async function boot() {
   const root = document.getElementById("app");
@@ -17,7 +18,8 @@ async function boot() {
     return;
   }
   const channels = data.channels;
-  const epochMs = Date.parse(data.epoch);
+  const ads = data.ads || [];
+  const schedule = prepare(data);
   const ui = buildUI(root, channels);
   const fx = createEffects({ staticCanvas: ui.staticCanvas, grain: ui.grain });
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -25,7 +27,11 @@ async function boot() {
   let on = false, muted = false, index = Math.max(0, channels.findIndex((c) => c.type === "archive")), osdTimer = 0, change = 0;
   let pendingTape = null; // from a ?tape= deep link, played at power-on
 
-  const player = createPlayer({ video: ui.video, card: ui.card, tap: ui.tap, epochMs, onNow: showNow });
+  const player = createPlayer({
+    video: ui.video, card: ui.card, tap: ui.tap, schedule, onNow: showNow,
+    onBadge: (r) => { ui.badge.hidden = !r; ui.badge.textContent = r || ""; ui.badge.className = "badge" + (r ? ` r${r}` : ""); },
+    onTone: (on) => fx.setTone(on),
+  });
   const av = createAV({ video: ui.video, card: ui.card, tap: ui.tap, screen: ui.screen, vcr: ui.vcr, vcrState: ui.vcrState, vcrCount: ui.vcrCount, onNow: showNow });
   // Tuning: static covers the screen from the moment a film starts loading until its picture arrives.
   const v = ui.video;
@@ -39,29 +45,33 @@ async function boot() {
   const settings = createSettings();
   const tt = createTeletext({
     settings,
-    el: ui.guide, channels, shelf: buildShelf(channels), epochMs,
+    el: ui.guide, channels, shelf: buildShelf(channels, ads), schedule,
     getChannelIndex: () => index,
     onTune: (i) => direct(channels[i].number),
-    onTape: (id) => { const t = findTape(channels, id); if (t) playTape(t); },
+    onTape: (id) => { const t = findTape(channels, id, ads); if (t) playTape(t); },
   });
 
-  function showNow({ item, tape, upcoming, trouble }) {
-    if (tape) {
+  function showNow({ item, tape, upcoming, trouble, text }) {
+    if (text) ui.now.textContent = text;
+    else if (tape) {
       const yr = tape.year ? ` (${esc(tape.year)})` : "";
       ui.now.innerHTML = `<span>Tape: &ldquo;${esc(tape.title)}&rdquo;${yr}</span> <a href="${esc(tape.archiveUrl)}" target="_blank" rel="noopener">via archive.org</a>`;
     } else if (item) {
       const yr = item.year ? ` (${esc(item.year)})` : "";
       const label = trouble ? "Technical difficulties" : upcoming ? "Next" : "Now";
-      const what = item.kind === "ad" ? "ADVERTISEMENT BREAK" : `&ldquo;${esc(item.title)}&rdquo;${yr}`;
+      const rate = item.advisory ? ` [${esc(item.advisory.rating)}]` : "";
+      const what = item.kind === "ad" ? "ADVERTISEMENT BREAK" : `&ldquo;${esc(item.title)}&rdquo;${yr}${rate}`;
       ui.now.innerHTML = `<span>${item.kind === "ad" ? "" : label + ": "}${what}</span> <a href="${esc(item.archiveUrl)}" target="_blank" rel="noopener">via archive.org</a>`;
     } else ui.now.textContent = trouble ? "No signal. Retrying every minute." : " ";
   }
 
+  let osdRestore = 0;
   function showOsd(ch) {
     ui.osdCh.textContent = "CH " + ch.number;
     ui.osdName.textContent = ch.name;
     ui.osd.hidden = false;
     clearTimeout(osdTimer);
+    clearTimeout(osdRestore);
     osdTimer = setTimeout(() => (ui.osd.hidden = true), 3000);
   }
 
@@ -158,7 +168,21 @@ async function boot() {
   ui.rFf.onclick = () => av.skip(1);
   ui.rPp.onclick = () => av.toggle();
   ui.rEject.onclick = eject;
-  ui.digitBtns.forEach((b) => (b.onclick = () => direct(Number(b.dataset.ch))));
+  // Two-digit entry: the first digit tunes at once; a second within 1.5 s retunes. "1-" shows meanwhile.
+  const entry = createDigitEntry((n) => channels.some((c) => c.number === n));
+  function digit(d) {
+    const r = entry.press(d, Date.now());
+    if (r.tune !== null) direct(r.tune);
+    else if (!on && d !== 0) powerOn();
+    if (r.pending && on) {
+      ui.osdCh.textContent = r.pending;
+      ui.osd.hidden = false;
+      clearTimeout(osdRestore);
+      const ch = channels[index];
+      osdRestore = setTimeout(() => { ui.osdCh.textContent = "CH " + ch.number; }, DIGIT_WINDOW_MS);
+    }
+  }
+  ui.digitBtns.forEach((b) => (b.onclick = () => digit(Number(b.dataset.digit))));
 
   document.addEventListener("keydown", (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -178,7 +202,7 @@ async function boot() {
     else if (k === "m" || k === "M") mute();
     else if (k === "ArrowUp" || k === "ArrowRight") { e.preventDefault(); step(1); }
     else if (k === "ArrowDown" || k === "ArrowLeft") { e.preventDefault(); step(-1); }
-    else if (/^[1-9]$/.test(k)) direct(Number(k));
+    else if (/^[0-9]$/.test(k)) digit(Number(k));
     else if (!on && k.length === 1) powerOn();
   });
 
@@ -199,7 +223,7 @@ async function boot() {
   // Deep link: ?tape=<id> lands on a TV that is off, with the title on the glass.
   const wanted = parseTapeParam(location.search);
   if (wanted) {
-    const t = findTape(channels, wanted);
+    const t = findTape(channels, wanted, ads);
     if (t) {
       pendingTape = t;
       ui.offmsgText.textContent = `PRESS POWER: ${t.title}`;

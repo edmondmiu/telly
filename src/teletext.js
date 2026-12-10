@@ -1,7 +1,7 @@
 import { SETTINGS } from "./settings.js";
-import { guideAt, guideRows } from "./schedule.js";
-import { fmtLength } from "./tapes.js";
-import { IDENT_GAP, TAKEDOWN_EMAIL, SOURCE_URL } from "./config.js";
+import { locate, guideRowsAt, isRated } from "./day.js";
+import { fmtLength, tapeId } from "./tapes.js";
+import { TAKEDOWN_EMAIL, SOURCE_URL } from "./config.js";
 
 const TZ = "Europe/London";
 const hm = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false });
@@ -24,10 +24,10 @@ export function bar(progress, cells = 10) {
 
 /**
  * One teletext overlay with pages:
- * P100 index, P101.. a guide page per channel, P150 ON TAPE, P190 Settings, P199 About.
+ * P100 index, P101-P112 a guide page per channel (today's times), P150 ON TAPE, P190 Settings, P199 About.
  * Navigation is by tapping rows and the prev/next buttons. No number entry.
  */
-export function createTeletext({ settings, el, channels, shelf, epochMs, getChannelIndex, onTune, onTape }) {
+export function createTeletext({ settings, el, channels, shelf, schedule, getChannelIndex, onTune, onTape }) {
   const pages = [100, ...channels.map((c) => 100 + c.number), 150, 190, 199];
   let page = 100, tab = 0, timer = 0, clockTimer = 0;
   const chanOf = (p) => channels.findIndex((c) => 100 + c.number === p);
@@ -48,32 +48,40 @@ export function createTeletext({ settings, el, channels, shelf, epochMs, getChan
 
   const rowHead = (num, name, i) => `<span class="tt-num">${num}</span><span class="tt-name ${colours[i % colours.length]}">${esc(name)}</span>`;
 
+  const tag = (r) => (r ? ` [${r}]` : "");
   function indexPage(now) {
     const rows = channels.map((ch, i) => {
-      const g = guideAt(ch.items, IDENT_GAP, epochMs, now, 1);
-      const it = g.current ? ch.items[g.current.index] : null;
-      const line = it ? (it.kind === "ad" ? "Advertisements" : it.title) : "changing over";
+      const { slot } = locate(schedule, ch, now);
+      let line;
+      if (slot.kind === "item" && !slot.filler) line = slot.item.title + tag(slot.item.advisory && slot.item.advisory.rating);
+      else if (slot.kind === "ad") line = "Advertisements";
+      else if (slot.kind === "ident" || slot.kind === "announcer") line = slot.next.title + tag(slot.next.advisory && slot.next.advisory.rating);
+      else if (slot.kind === "closedown") line = "Closedown";
+      else line = "Interlude";
       return `<button class="tt-row" data-go="${100 + ch.number}">${rowHead(100 + ch.number, ch.name, i)}<span class="tt-line c-dim">${esc(line)}</span></button>`;
     }).join("");
     return rows
       + `<button class="tt-row" data-go="150">${rowHead(150, "ON TAPE", 0)}<span class="tt-line c-dim">Pick a tape and play it from the start</span></button>`
       + `<button class="tt-row" data-go="190">${rowHead(190, "SETTINGS", 2)}<span class="tt-line c-dim">Screen filter, channel static</span></button>`
-      + `<button class="tt-row" data-go="199">${rowHead(199, "ABOUT", 1)}<span class="tt-line c-dim">About, takedown</span></button>`;
+      + `<button class="tt-row" data-go="199">${rowHead(199, "ABOUT", 1)}<span class="tt-line c-dim">About, ratings, takedown</span></button>`;
   }
 
   function channelPage(i, now) {
     const ch = channels[i];
-    const rows = guideRows(ch.items, IDENT_GAP, epochMs, now, 5).map((r) => r.now
-      ? `<span class="tt-line c-white"><b class="tt-time">${timeText(r.start)}</b> <span class="tt-bar c-green">${bar(r.progress)}</span> <span class="tt-title">${esc(r.title)}</span></span>`
-      : `<span class="tt-line c-dim"><b class="tt-time">${timeText(r.start)}</b> <span class="tt-title">${esc(r.title)}</span></span>`).join("");
+    const rows = guideRowsAt(schedule, ch, now, 6).map((r) => {
+      const t = esc(r.title) + (r.rating ? ` <b class="tt-rate r${esc(r.rating)}">[${esc(r.rating)}]</b>` : "");
+      return r.now
+        ? `<span class="tt-line c-white"><b class="tt-time">${timeText(r.start)}</b> <span class="tt-bar c-green">${bar(r.progress)}</span> <span class="tt-title">${t}</span></span>`
+        : `<span class="tt-line c-dim"><b class="tt-time">${timeText(r.start)}</b> <span class="tt-title">${t}</span></span>`;
+    }).join("");
     return `<button class="tt-row" data-tune="${i}">${rowHead(100 + ch.number, ch.name, i)}<span class="tt-line c-white">&#9654; Watch channel ${ch.number}</span></button>
       <div class="tt-block">${rows}</div>`;
   }
 
   function tapePage() {
     const tabs = shelf.map((g, k) => `<button class="tt-tab${k === tab ? " on" : ""}" data-tab="${k}">${esc(g.label)}</button>`).join("");
-    const rows = shelf[tab].tapes.map((t) => `<button class="tt-row tape" data-tape="${esc(t.id)}"><span class="tt-line c-white tt-title">${esc(t.title)}</span><span class="tt-line c-dim"><b class="tt-time">${t.year || ""}</b> ${fmtLength(t.duration)}</span></button>`).join("");
-    return `<div class="tt-tabs">${tabs}</div>${rows}`;
+    const rows = shelf[tab].tapes.map((t) => `<button class="tt-row tape" data-tape="${esc(tapeId(t))}"><span class="tt-line c-white tt-title">${esc(t.title)}${isRated(t) ? ` <b class="tt-rate r${esc(t.advisory.rating)}">[${esc(t.advisory.rating)}]</b>` : ""}</span><span class="tt-line c-dim"><b class="tt-time">${t.year || ""}</b> ${fmtLength(t.duration)}</span></button>`).join("");
+    return `<div class="tt-tabs" role="tablist">${tabs}</div>${rows}`;
   }
 
   function settingsPage() {
@@ -85,9 +93,10 @@ export function createTeletext({ settings, el, channels, shelf, epochMs, getChan
 
   function aboutPage() {
     return `<div class="tt-text">
-      <p>A retro telly. Old films play on a fixed schedule, so everyone who tunes in sees the same thing at the same moment. Everything plays from the Internet Archive.</p>
+      <p>A retro telly. Twelve channels follow a daily schedule, so everyone who tunes in sees the same thing at the same moment. The day runs from 06:00 to 06:00 UK time. Two channels close down overnight. Everything plays from the Internet Archive.</p>
+      <p>Programmes marked 15 or 18 are advisory ratings, set by us from the programme's content. They are only scheduled between 21:00 and 05:30 (the watershed), with an announcement first. On tape you can watch them at any time: you chose to press play.</p>
       <p>The films remain their owners' copyright. Nothing is hosted here.</p>
-      <p>This is not affiliated with the Internet Archive, the BBC, ITV or any broadcaster. No cookies, no tracking. The only adverts are vintage ones from the archive.</p>
+      <p>This is not affiliated with the Internet Archive, the BBC, ITV or any broadcaster. No cookies. Visits are counted anonymously with Cloudflare Web Analytics. The only adverts are vintage ones from the archive.</p>
       <h3>Takedown</h3>
       <p>Rights holder? Email <a class="mail" href="mailto:${esc(TAKEDOWN_EMAIL)}">${esc(TAKEDOWN_EMAIL)}</a> and the title comes off the schedule. To remove a film from the Archive itself, see <a href="https://help.archive.org" target="_blank" rel="noopener">https://help.archive.org</a>.</p>
       ${sourceLink}</div>`;
@@ -105,6 +114,8 @@ export function createTeletext({ settings, el, channels, shelf, epochMs, getChan
     else body = channelPage(chanOf(page), now);
     list.innerHTML = body;
     list.scrollTop = keepScroll ? top : 0;
+    const on = list.querySelector(".tt-tab.on");
+    if (on && on.scrollIntoView) on.scrollIntoView({ block: "nearest", inline: "center" });
     title.textContent = `P${page} ${titles[page] || "TELLY GUIDE"}`;
     const k = pages.indexOf(page);
     $("tt-prev").innerHTML = `&#9664; P${pages[(k - 1 + pages.length) % pages.length]}`;

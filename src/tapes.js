@@ -28,21 +28,24 @@ export function parseTapeParam(search) {
   return id && id.trim() ? id.trim() : null;
 }
 
-/** Shelf groups: one per channel (programmes only), then ADVERTS (de-duplicated). */
-export function buildShelf(channels) {
+/** Shelf groups: one per channel (programmes only), then ADVERTS (de-duplicated). `ads` is the top-level ad pool. */
+export function buildShelf(channels, ads = []) {
   const groups = channels.filter((c) => c.items).map((c) => ({
     key: String(c.number), label: c.name, tapes: c.items.filter((i) => i.kind !== "ad"),
   }));
-  const seen = new Set(), ads = [];
-  for (const c of channels) for (const i of c.items || []) {
-    if (i.kind === "ad" && !seen.has(i.id)) { seen.add(i.id); ads.push(i); }
+  const seen = new Set(), list = [];
+  for (const i of [...ads, ...channels.flatMap((c) => c.items || [])]) {
+    if (i.kind === "ad" && !seen.has(tapeId(i))) { seen.add(tapeId(i)); list.push(i); }
   }
-  groups.push({ key: "ads", label: "ADVERTS", tapes: ads });
+  groups.push({ key: "ads", label: "ADVERTS", tapes: list });
   return groups;
 }
 
-/** Find a tape by archive identifier across every channel, or null. */
-export function findTape(channels, id) {
-  for (const c of channels) for (const i of c.items || []) if (i.id === id) return i;
-  return null;
+/** The stable id of an item: its uid, else its Archive identifier. */
+export const tapeId = (i) => i.uid || i.id;
+
+/** Find a tape by uid (or, for old links, by Archive identifier) across every channel and the ad pool, or null. */
+export function findTape(channels, id, ads = []) {
+  const all = [...channels.flatMap((c) => c.items || []), ...ads];
+  return all.find((i) => i.uid === id) || all.find((i) => i.id === id) || null;
 }

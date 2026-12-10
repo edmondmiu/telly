@@ -1,12 +1,14 @@
-import { locate, videoUrl } from "./schedule.js";
+import { videoUrl } from "./schedule.js";
+import { locate } from "./day.js";
 import { cards } from "./ui.js";
-import { IDENT_GAP, STALL_SECONDS, MAX_FAILURES, RETRY_SECONDS, MIN_REMAINING } from "./config.js";
+import { STALL_SECONDS, MAX_FAILURES, RETRY_SECONDS, MIN_REMAINING } from "./config.js";
 
 /**
- * Drives the single <video> element from the schedule.
+ * Drives the single <video> element from the daypart schedule (src/day.js).
  * The schedule is the authority: whatever the video does, we resync to the clock.
+ * `schedule` is the object from prepare(); onBadge(rating|null) and onTone(bool) are optional.
  */
-export function createPlayer({ video, card, tap, epochMs, onNow }) {
+export function createPlayer({ video, card, tap, schedule, onNow, onBadge = () => {}, onTone = () => {} }) {
   let channel = null;
   let token = 0;          // bumps on every tune/resync so stale timers do nothing
   let timers = [];
@@ -39,7 +41,6 @@ export function createPlayer({ video, card, tap, epochMs, onNow }) {
 
   function setMuted(m) { wantSound = !m; video.muted = m; }
 
-
   /** Tune to a channel. Call from a user gesture the first time. */
   function tune(ch) {
     clearTimers();
@@ -51,24 +52,35 @@ export function createPlayer({ video, card, tap, epochMs, onNow }) {
     sync();
   }
 
+  /** A card slot: show it, say what is on, and come back when the slot ends. */
+  function cardSlot(html, loc, my, now, extra = {}) {
+    stopVideo();
+    tap.hidden = true;
+    showCard(html);
+    onNow(now);
+    if (extra.badge) onBadge(extra.badge);
+    if (extra.tone) onTone(true);
+    later(() => my === token && sync(), loc.remaining * 1000 + 30);
+  }
+
   /** Recompute where the channel is right now and show it. */
   function sync() {
     if (!channel || channel.type !== "archive") return;
     clearTimers();
     const my = ++token;
-    const items = channel.items;
-    const loc = locate(items, IDENT_GAP, epochMs, Date.now());
-    const item = items[loc.index];
+    onBadge(null);
+    onTone(false);
+    const loc = locate(schedule, channel, Date.now());
+    const slot = loc.slot;
 
-    if (loc.kind === "ident" || (loc.kind === "item" && loc.remaining < Math.min(MIN_REMAINING, item.duration / 2))) {
-      // Between items, or too little left to bother: ident card for the next item.
-      const next = loc.kind === "ident" ? item : items[(loc.index + 1) % items.length];
-      stopVideo();
-      tap.hidden = true;
-      showCard(cards.ident(channel, next));
-      onNow({ item: next, upcoming: true });
-      later(() => my === token && sync(), loc.untilNext * 1000);
-      return;
+    if (slot.kind === "ident") return cardSlot(cards.ident(channel, slot.next), loc, my, { item: slot.next, upcoming: true });
+    if (slot.kind === "announcer") return cardSlot(cards.announcer(slot.text, slot.rating), loc, my, { item: slot.next, upcoming: true });
+    if (slot.kind === "closedown") return cardSlot(cards.closedown(channel, slot.resume), loc, my, { text: `Closedown. Programmes resume at ${slot.resume}` }, { tone: true });
+    if (slot.kind === "card") return cardSlot(cards.continue(), loc, my, { text: "Programmes will continue shortly" });
+    const item = slot.item;
+    if (loc.remaining < Math.min(MIN_REMAINING, item.duration / 2)) {
+      // Too little left to bother: hold a card until the slot ends.
+      return cardSlot(cards.continue(), loc, my, { text: "Programmes will continue shortly" });
     }
     playItem(item, loc, my);
   }
@@ -77,9 +89,10 @@ export function createPlayer({ video, card, tap, epochMs, onNow }) {
     const slotEnd = Date.now() + loc.remaining * 1000;
     hideCard();
     onNow({ item });
+    onBadge(item.advisory?.rating || null); // badge stays up for the whole programme
     video.muted = !wantSound;
     video.src = videoUrl(item);
-    let lastTime = -1, lastProgress = Date.now(), started = false;
+    let lastTime = -1, lastProgress = Date.now(), started = false, ended = false;
 
     video.onloadedmetadata = () => {
       if (my !== token) return;
@@ -87,12 +100,21 @@ export function createPlayer({ video, card, tap, epochMs, onNow }) {
     };
     video.onplaying = () => { if (my === token) tap.hidden = true; };
     video.onerror = () => my === token && fail(item, slotEnd, my);
-    video.onended = () => my === token && sync();
+    // A file that ends before its slot does: hold a card rather than replay it.
+    video.onended = () => {
+      if (my !== token) return;
+      ended = true; // stop the stall watchdog: a short file is not a failure
+      const left = slotEnd - Date.now();
+      if (left < 1500) return sync();
+      stopVideo();
+      showCard(cards.continue());
+      onNow({ text: "Programmes will continue shortly" });
+    };
     tryPlay();
 
     // Watchdog: progress check every second; a stall of STALL_SECONDS is a failure.
     const watch = setInterval(() => {
-      if (my !== token) return clearInterval(watch);
+      if (my !== token || ended) return clearInterval(watch);
       if (!tap.hidden) { lastProgress = Date.now(); return; } // waiting on the viewer, not broken
       if (video.currentTime !== lastTime) {
         lastTime = video.currentTime; lastProgress = Date.now();
@@ -104,7 +126,7 @@ export function createPlayer({ video, card, tap, epochMs, onNow }) {
     }, 1000);
     timers.push(watch);
     // Slot end is the authority even if the file runs long.
-    later(() => my === token && sync(), loc.remaining * 1000);
+    later(() => my === token && sync(), loc.remaining * 1000 + 30);
   }
 
   function fail(item, slotEnd, my) {
@@ -115,6 +137,7 @@ export function createPlayer({ video, card, tap, epochMs, onNow }) {
     failures++;
     stopVideo();
     tap.hidden = true;
+    onBadge(null);
     if (failures >= MAX_FAILURES) {
       showCard(cards.test());
       onNow({ trouble: true });
@@ -128,7 +151,7 @@ export function createPlayer({ video, card, tap, epochMs, onNow }) {
   }
 
   function resume() { if (channel?.type === "archive" && !tap.hidden) tryPlay(); }
-  function stop() { clearTimers(); token++; channel = null; stopVideo(); card.hidden = true; }
+  function stop() { clearTimers(); token++; channel = null; stopVideo(); card.hidden = true; onBadge(null); onTone(false); }
 
   tap.addEventListener("click", resume);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) sync(); });

@@ -3,9 +3,9 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 
 /** Build the whole page and return references to the parts the other modules drive. */
 export function buildUI(root, channels) {
-  const digits = channels.map((c) => `<button class="rbtn digit" data-ch="${c.number}" aria-label="Channel ${c.number}, ${esc(c.name)}">${c.number}</button>`).join("");
+  // Digits 1-9 then 0, like a real remote. Two-digit channels are keyed in sequence.
+  const digits = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((d) => `<button class="rbtn digit${d === 0 ? " zero" : ""}" data-digit="${d}" aria-label="Digit ${d}">${d}</button>`).join("");
   const dialMarks = channels.map((c, i) => `<span style="--i:${i}">${c.number}</span>`).join("");
-  const cols = channels.length <= 5 ? channels.length : Math.ceil(channels.length / Math.ceil(channels.length / 5));
 
   root.append(h(`
 <div class="room">
@@ -31,6 +31,7 @@ export function buildUI(root, channels) {
             </div>
             <canvas class="static" id="static" width="96" height="72"></canvas>
             <div class="vcr" id="vcr" hidden><b id="vcr-state">STOP</b><span id="vcr-count">0:00:00</span></div>
+            <div class="badge" id="badge" hidden></div>
             <div class="osd" id="osd" hidden><b id="osd-ch"></b><span id="osd-name"></span></div>
             <div class="layer scan"></div>
             <canvas class="layer grain" id="grain" width="80" height="60"></canvas>
@@ -64,7 +65,7 @@ export function buildUI(root, channels) {
         <button class="rbtn pwr" id="r-pwr" aria-label="ON/OFF">ON/OFF</button>
         <button class="rbtn" id="r-next" aria-label="CH +, next channel">CH +</button>
       </div>
-      <div class="rdigits" style="--cols:${cols}">${digits}</div>
+      <div class="rdigits">${digits}</div>
       <div class="rextra">
         <button class="rbtn" id="r-text" aria-label="TEXT">TEXT</button>
         <button class="rbtn" id="r-guide" aria-label="GUIDE">GUIDE</button>
@@ -81,20 +82,39 @@ export function buildUI(root, channels) {
   const $ = (id) => root.querySelector("#" + id);
   return {
     screen: $("screen"), picture: $("picture"), video: $("video"), card: $("card"), staticCanvas: $("static"),
-    grain: $("grain"), osd: $("osd"), osdCh: $("osd-ch"), osdName: $("osd-name"), tap: $("tap"), offmsg: $("offmsg"),
+    grain: $("grain"), badge: $("badge"), osd: $("osd"), osdCh: $("osd-ch"), osdName: $("osd-name"), tap: $("tap"), offmsg: $("offmsg"),
     now: $("now"), aboutBtn: $("about-btn"), guide: $("guide"), guideBtn: $("guide-btn"), rGuide: $("r-guide"), rText: $("r-text"), rAv: $("r-av"), rRew: $("r-rew"), rPp: $("r-pp"), rFf: $("r-ff"), rEject: $("r-eject"), vcr: $("vcr"), vcrState: $("vcr-state"), vcrCount: $("vcr-count"), offmsgText: $("offmsg-text"), muteBtn: $("mute-btn"), settingsBtn: $("settings-btn"),
     knobCh: $("knob-ch"), knobVol: $("knob-vol"), knobPwr: $("knob-pwr"), dial: root.querySelector(".dial"),
     rPrev: $("r-prev"), rNext: $("r-next"), rPwr: $("r-pwr"), digitBtns: [...root.querySelectorAll(".digit")],
   };
 }
 
-// Card builders (innerHTML for the on-screen cards).
+// Card builders (innerHTML for the on-screen cards). Everything here is drawn by us.
 export const cards = {
-  ident: (ch, item) => `<div class="c-ident"><small>${esc(ch.name)}</small><strong>${esc(item.title)}</strong><em>${item.year ? esc(item.year) : ""}</em></div>`,
+  ident: (ch, item) => `<div class="c-ident"><b class="id-num">${esc(ch.number)}</b><small>${esc(ch.name)}</small><strong>${esc(item.title)}</strong><em>${item.year ? esc(item.year) : ""}</em></div>`,
+  announcer: (text, rating) => `<div class="c-announcer"><i class="c-rating r${esc(rating)}">${esc(rating)}</i><strong>${esc(text)}</strong></div>`,
+  continue: () => `<div class="c-filler c-continue"><strong>PROGRAMMES WILL<br>CONTINUE SHORTLY</strong><small>Please stand by</small></div>`,
+  closedown: (ch, resume) => `<div class="c-closedown">${closedownSvg()}<div class="c-cd-text"><small>${esc(ch.name)}</small><strong>CLOSEDOWN</strong><span>Programmes resume at ${esc(resume)}</span></div></div>`,
   filler: () => `<div class="c-filler"><strong>TECHNICAL<br>DIFFICULTIES</strong><small>Please stand by</small></div>`,
   stop: (msg) => `<div class="c-stop"><strong>STOP &#9632;</strong><small>${msg}</small></div>`,
   test: () => `<div class="c-test">${testCardSvg()}<small>NO SIGNAL. RETRYING</small></div>`,
 };
+
+/** Our own closedown card: dusk gradient, rings and a row of colour tabs. Not any broadcaster's test card. */
+function closedownSvg() {
+  const tabs = ["#e8c14a", "#3fb6b0", "#7fbf4d", "#c7569a", "#d4573a", "#4a69c9"];
+  const t = tabs.map((c, i) => `<rect x="${40 + i * 40}" y="196" width="36" height="14" rx="2" fill="${c}"/>`).join("");
+  return `<svg viewBox="0 0 320 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs><radialGradient id="cdg" cx="50%" cy="46%" r="70%"><stop offset="0" stop-color="#27406b"/><stop offset="1" stop-color="#0a1226"/></radialGradient></defs>
+    <rect width="320" height="240" fill="url(#cdg)"/>
+    <g fill="none" stroke="#e8d9a8" stroke-opacity=".55">
+      <circle cx="160" cy="100" r="78" stroke-width="1.5"/><circle cx="160" cy="100" r="58" stroke-width="1"/>
+      <circle cx="160" cy="100" r="38" stroke-width="1"/><circle cx="160" cy="100" r="18" stroke-width="1"/>
+      <path d="M82 100h156M160 22v156" stroke-width=".8"/>
+    </g>
+    <circle cx="160" cy="100" r="6" fill="#e8d9a8"/>${t}
+  </svg>`;
+}
 
 /** Our own simple test pattern: bars, grid and a circle. Not any broadcaster's card. */
 function testCardSvg() {

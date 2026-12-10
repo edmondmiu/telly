@@ -10,7 +10,7 @@ A UK retro analog-TV channel flipper. Old British public-information and Crown f
 - **Never set `crossorigin` on the video**, never route video audio through WebAudio, never draw video into canvas (archive.org data nodes don't send CORS headers; the media would go silent or taint).
 - **No YouTube, no iframes, no third-party embeds** in v1.
 - **No broadcaster logos, no BBC Test Card F**, no copied assets from other sites. Channel names are plain text. All art (TV set, static, test card) is drawn by our own code/CSS/SVG.
-- **No analytics, no cookies, no ads, no accounts, no backend.** Static site on Firebase Hosting (Spark plan).
+- **No cookies (anonymous Cloudflare Web Analytics added later), no ads, no accounts, no backend.** Static site on Firebase Hosting (Spark plan).
 - Live channels are plain `<a href target="_blank" rel="noopener">` links. Never fetch, frame or extract broadcaster streams.
 
 ## Stack

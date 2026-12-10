@@ -46,7 +46,7 @@ export function createAV({ video, card, tap, screen, vcr, vcrState, vcrCount, on
     video.currentTime = 0;
     count();
     tryPlay();
-    history.replaceState(null, "", `?tape=${encodeURIComponent(t.id)}`);
+    history.replaceState(null, "", `?tape=${encodeURIComponent(t.uid || t.id)}`);
     onNow({ tape: t });
   }
 

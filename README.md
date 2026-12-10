@@ -5,12 +5,15 @@ A retro British telly in the browser. Old public information and Crown films pla
 ## How it works
 
 - No video is hosted here. One `<video>` element plays files straight from `https://archive.org/download/<identifier>/<file>`.
-- Each archive channel is a loop of its items plus a 4 second ident card after each. With the loop length `L` in seconds, the position now is `((now - epoch) / 1000) mod L`. Every viewer computes the same answer, so everyone sees the same moment with no server. The maths lives in `src/schedule.js`.
+- Twelve channels. Each has dayparts (in `public/channels.json`, defined in `scripts/build-channels.mjs`). The broadcast day runs 06:00 to 06:00 Europe/London. For a channel and date the running order is built from the dayparts' pools with a seeded shuffle (seed = channel + date), so every viewer computes the same day with no server. An item may overrun its daypart by up to 50% of its length; short gaps get fillers or a "programmes will continue shortly" card. A 4 s drawn ident card precedes each programme; ad-flagged dayparts get a 2-3 minute break about every 15 minutes at programme boundaries. The maths lives in `src/day.js` (`src/schedule.js` keeps only `videoUrl` in use).
+- Watershed: items rated 15 or 18 only start between 21:00 and 05:30, after a 5 s announcer card and with a corner badge. TELLY ONE and TELLY TWO close down 00:30-06:00 (own test card, quiet tone, respects mute).
+- Every item has a unique `uid`; tape deep links are `/?tape=<uid>` (old Archive-id links still work).
+- Remote: digits 1-9 and 0. The first digit tunes at once; a second within 1.5 s retunes ("1-" shows on the OSD).
 - If a video errors or stalls for 8 seconds, a "technical difficulties" card shows until that item's slot ends. After 3 failures in a row a test pattern shows and the channel retries every 60 seconds.
 - Items marked `"kind": "ad"` show as an advertisement break in the Now line and as one "Advertisements" row in the guide.
-- Teletext overlay (T, G, V keys; TEXT, GUIDE, AV buttons): P100 index, P101-P105 a guide page per channel, P150 ON TAPE (the VHS shelf), P199 About and takedown. All times come from the same schedule maths.
+- Teletext overlay (T, G, V keys; TEXT, GUIDE, AV buttons): P100 index, P101-P112 a guide page per channel with today's real times, P150 ON TAPE (the VHS shelf), P199 About and takedown. All times come from the same schedule maths.
 - AV mode plays a tape from 0:00 with a blue VCR display. Deep link: `/?tape=<archive identifier>` (the TV loads off, press power to play it).
-- No cookies, analytics, accounts or backend.
+- No cookies, accounts or backend. Anonymous, cookieless visit counts via Cloudflare Web Analytics.
 
 All data is `public/channels.json` (format in `SPEC.md`).
 
@@ -27,11 +30,11 @@ node --test        # schedule tests
 ## Update the channel list
 
 ```
-node scripts/build-channels.mjs
-cp content/channels.generated.json public/channels.json
+node scripts/build-channels.mjs           # merges curated.json + adbreaks.json + r2/curated.r2.json
+node scripts/build-channels.mjs --probe   # also re-ffprobe every item (slow)
 ```
 
-Durations are measured with ffprobe at build time. Only H.264 MP4 files are used.
+This writes `public/channels.json`. Items that already have a duration are not re-probed. Only H.264 MP4 files are used.
 
 ## Deploy
 
