@@ -2,6 +2,7 @@ import "./style.css";
 import { buildUI } from "./ui.js";
 import { createEffects } from "./effects.js";
 import { createPlayer } from "./player.js";
+import { createGuide } from "./guide.js";
 
 async function boot() {
   const root = document.getElementById("app");
@@ -22,14 +23,15 @@ async function boot() {
     onNow: showNow,
   });
 
+  const guide = createGuide({ el: ui.guide, channels, epochMs: Date.parse(data.epoch), onPick: (i) => direct(channels[i].number) });
   let on = false, muted = false, index = Math.max(0, channels.findIndex((c) => c.type === "archive")), osdTimer = 0, change = 0;
 
-  function showNow({ item, live, upcoming, trouble }) {
-    if (live) ui.now.innerHTML = `Live: ${esc(live.name)} on ${esc(live.service)}. Opens in a new tab.`;
-    else if (item) {
+  function showNow({ item, upcoming, trouble }) {
+    if (item) {
       const yr = item.year ? ` (${esc(item.year)})` : "";
       const label = trouble ? "Technical difficulties" : upcoming ? "Next" : "Now";
-      ui.now.innerHTML = `<span>${label}: &ldquo;${esc(item.title)}&rdquo;${yr}</span> <a href="${esc(item.archiveUrl)}" target="_blank" rel="noopener">via archive.org</a>`;
+      const what = item.kind === "ad" ? "ADVERTISEMENT BREAK" : `&ldquo;${esc(item.title)}&rdquo;${yr}`;
+      ui.now.innerHTML = `<span>${item.kind === "ad" ? "" : label + ": "}${what}</span> <a href="${esc(item.archiveUrl)}" target="_blank" rel="noopener">via archive.org</a>`;
     } else ui.now.textContent = trouble ? "No signal. Retrying every minute." : " ";
   }
 
@@ -48,7 +50,7 @@ async function boot() {
     const ch = channels[index];
     const id = ++change;
     setKnob();
-    if (ch.type === "live") ui.osd.hidden = true; else showOsd(ch);
+    showOsd(ch);
     ui.picture.classList.remove("roll");
     void ui.picture.offsetWidth; // restart the animation
     // Start the video straight away (we may be inside a user gesture); static covers the picture.
@@ -86,15 +88,16 @@ async function boot() {
     ui.video.muted = muted;
     player.setMuted(muted);
     fx.setMuted(muted);
-    ui.muteBtn.textContent = muted ? "Unmute" : "Mute";
     ui.muteBtn.setAttribute("aria-pressed", String(muted));
     ui.knobVol.classList.toggle("muted", muted);
+    ui.knobVol.setAttribute("aria-pressed", String(muted));
   }
 
   ui.offmsg.onclick = ui.rPwr.onclick = ui.knobPwr.onclick = power;
   ui.rNext.onclick = ui.knobCh.onclick = () => step(1);
   ui.rPrev.onclick = () => step(-1);
   ui.muteBtn.onclick = ui.knobVol.onclick = mute;
+  ui.guideBtn.onclick = ui.rGuide.onclick = guide.toggle;
   ui.aboutBtn.onclick = () => ui.about.showModal();
   ui.about.addEventListener("click", (e) => { if (e.target === ui.about) ui.about.close(); });
   ui.digitBtns.forEach((b) => (b.onclick = () => direct(Number(b.dataset.ch))));
@@ -108,6 +111,9 @@ async function boot() {
   document.addEventListener("keydown", (e) => {
     if (ui.about.open || e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key;
+    if (k === " " && e.target.closest?.("button,a")) return; // Space belongs to the focused control
+    if (k === "g" || k === "G") { e.preventDefault(); guide.toggle(); return; }
+    if (guide.isOpen()) { if (k === "Escape") guide.close(); return; }
     if (k === "p" || k === "P" || k === " ") { e.preventDefault(); power(); }
     else if (k === "m" || k === "M") mute();
     else if (k === "ArrowUp" || k === "ArrowRight") { e.preventDefault(); step(1); }

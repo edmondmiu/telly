@@ -7,13 +7,16 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 export function buildUI(root, channels) {
   const digits = channels.map((c) => `<button class="rbtn digit" data-ch="${c.number}" aria-label="Channel ${c.number}, ${esc(c.name)}">${c.number}</button>`).join("");
   const dialMarks = channels.map((c, i) => `<span style="--i:${i}">${c.number}</span>`).join("");
-  const sourceLink = /^https?:/.test(SOURCE_URL) ? `<a href="${esc(SOURCE_URL)}" target="_blank" rel="noopener">source code</a>` : "source code (link to follow)";
+  const sourceLink = /^https?:/.test(SOURCE_URL) ? `<p class="small"><a href="${esc(SOURCE_URL)}" target="_blank" rel="noopener">Source code</a></p>` : "";
+  const cols = channels.length <= 5 ? channels.length : Math.ceil(channels.length / Math.ceil(channels.length / 5));
 
   root.append(h(`
 <div class="room">
+ <div class="shell">
   <header class="top">
     <h1 class="wordmark">TELLY</h1>
     <nav>
+      <button class="pill" id="guide-btn">Guide</button>
       <button class="pill" id="about-btn">About</button>
       <button class="pill" id="mute-btn" aria-pressed="false">Mute</button>
     </nav>
@@ -35,14 +38,14 @@ export function buildUI(root, channels) {
             <div class="layer vignette"></div>
             <div class="layer glare"></div>
             <button class="tap" id="tap" hidden>TAP TO PLAY</button>
-            <button class="offmsg" id="offmsg" aria-label="Turn on"><span>PRESS POWER</span></button>
+            <button class="offmsg" id="offmsg" aria-label="Press power"><span>PRESS POWER</span></button>
           </div>
         </div>
         <div class="panel">
           <div class="brand"><span>telly</span><small>COLOUR</small></div>
           <button class="knob chan" id="knob-ch" aria-label="Next channel"><i class="dial">${dialMarks}</i><b class="cap" id="knob-ch-cap"></b></button>
-          <button class="knob vol" id="knob-vol" aria-label="Mute"><b class="cap"></b></button>
-          <button class="pwrbtn" id="knob-pwr" aria-label="Power"></button>
+          <button class="knob vol" id="knob-vol" aria-label="Mute" aria-pressed="false"><b class="cap"></b></button>
+          <button class="pwrbtn" id="knob-pwr" aria-label="Power on or off"></button>
           <div class="grille" aria-hidden="true"></div>
         </div>
         <i class="leg l"></i><i class="leg r"></i>
@@ -52,23 +55,27 @@ export function buildUI(root, channels) {
 
     <aside class="remote" aria-label="Remote control">
       <div class="rrow">
-        <button class="rbtn" id="r-prev" aria-label="Previous channel">CH -</button>
-        <button class="rbtn pwr" id="r-pwr" aria-label="Power">PWR</button>
-        <button class="rbtn" id="r-next" aria-label="Next channel">CH +</button>
+        <button class="rbtn" id="r-prev" aria-label="CH -, previous channel">CH &minus;</button>
+        <button class="rbtn pwr" id="r-pwr" aria-label="ON/OFF">ON/OFF</button>
+        <button class="rbtn" id="r-next" aria-label="CH +, next channel">CH +</button>
       </div>
-      <div class="rdigits">${digits}</div>
+      <div class="rdigits" style="--cols:${cols}">${digits}</div>
+      <button class="rbtn guide" id="r-guide" aria-label="TV guide">GUIDE</button>
     </aside>
   </main>
+ </div>
+
+  <div class="ttwrap" id="guide" hidden></div>
 
   <dialog id="about" class="about">
-    <form method="dialog"><button class="x" aria-label="Close">x</button></form>
+    <form method="dialog"><button class="x" aria-label="Close">&times;</button></form>
     <h2>About TELLY</h2>
-    <p>A retro telly. Old British public information films and short Crown films play on a fixed schedule, so everyone who tunes in sees the same thing at the same moment. The live channels are links to the broadcasters' own sites.</p>
-    <p>The videos belong to whoever made them and play from the Internet Archive. Nothing is hosted here.</p>
-    <p>This is not affiliated with the Internet Archive, the BBC or any broadcaster. No cookies, no tracking, no ads.</p>
+    <p>A retro telly. Old films play on a fixed schedule, so everyone who tunes in sees the same thing at the same moment. Everything plays from the Internet Archive.</p>
+    <p>The films remain their owners' copyright. Nothing is hosted here.</p>
+    <p>This is not affiliated with the Internet Archive, the BBC, ITV or any broadcaster. No cookies, no tracking, no ads.</p>
     <h3>Takedown</h3>
-    <p>Email <a class="mail" href="mailto:${esc(TAKEDOWN_EMAIL)}">${esc(TAKEDOWN_EMAIL)}</a> to have a title removed from the schedule. For removal from the Archive itself, see <a href="https://help.archive.org" target="_blank" rel="noopener">https://help.archive.org</a>.</p>
-    <p class="small">${sourceLink}</p>
+    <p>Rights holder? Email <a class="mail" href="mailto:${esc(TAKEDOWN_EMAIL)}">${esc(TAKEDOWN_EMAIL)}</a> and the title comes off the schedule. To remove a film from the Archive itself, see <a href="https://help.archive.org" target="_blank" rel="noopener">https://help.archive.org</a>.</p>
+    ${sourceLink}
   </dialog>
 </div>`));
 
@@ -76,7 +83,7 @@ export function buildUI(root, channels) {
   return {
     screen: $("screen"), picture: $("picture"), video: $("video"), card: $("card"), staticCanvas: $("static"),
     grain: $("grain"), osd: $("osd"), osdCh: $("osd-ch"), osdName: $("osd-name"), tap: $("tap"), offmsg: $("offmsg"),
-    now: $("now"), about: $("about"), aboutBtn: $("about-btn"), muteBtn: $("mute-btn"),
+    now: $("now"), about: $("about"), aboutBtn: $("about-btn"), guide: $("guide"), guideBtn: $("guide-btn"), rGuide: $("r-guide"), muteBtn: $("mute-btn"),
     knobCh: $("knob-ch"), knobVol: $("knob-vol"), knobPwr: $("knob-pwr"), dial: root.querySelector(".dial"),
     rPrev: $("r-prev"), rNext: $("r-next"), rPwr: $("r-pwr"), digitBtns: [...root.querySelectorAll(".digit")],
   };
@@ -87,7 +94,6 @@ export const cards = {
   ident: (ch, item) => `<div class="c-ident"><small>${esc(ch.name)}</small><strong>${esc(item.title)}</strong><em>${item.year ? esc(item.year) : ""}</em></div>`,
   filler: () => `<div class="c-filler"><strong>TECHNICAL<br>DIFFICULTIES</strong><small>Please stand by</small></div>`,
   test: () => `<div class="c-test">${testCardSvg()}<small>NO SIGNAL. RETRYING</small></div>`,
-  live: (ch) => `<div class="c-live"><small>CH ${ch.number}</small><strong>${esc(ch.name)}</strong><p>${esc(ch.note || "")}</p><a class="go" href="${esc(ch.url)}" target="_blank" rel="noopener">Watch on ${esc(ch.service)} -&gt;</a></div>`,
 };
 
 /** Our own simple test pattern: bars, grid and a circle. Not any broadcaster's card. */

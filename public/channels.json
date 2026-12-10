@@ -1,19 +1,163 @@
 {
-  "epoch": "2026-01-01T00:00:00Z",
-  "channels": [
-    { "number": 1, "name": "BBC ONE", "type": "live", "url": "https://www.bbc.co.uk/iplayer/live/bbcone", "service": "BBC iPlayer", "note": "Live TV. Needs a UK TV licence." },
-    { "number": 2, "name": "BBC TWO", "type": "live", "url": "https://www.bbc.co.uk/iplayer/live/bbctwo", "service": "BBC iPlayer", "note": "Live TV. Needs a UK TV licence." },
-    { "number": 3, "name": "ITV1", "type": "live", "url": "https://www.itv.com/watch?channel=itv", "service": "ITVX", "note": "Live TV. Free with an ITVX account." },
-    { "number": 4, "name": "CHANNEL 4", "type": "live", "url": "https://www.channel4.com/now", "service": "Channel 4", "note": "Live TV. Free with a Channel 4 account." },
-    { "number": 5, "name": "PUBLIC INFORMATION", "type": "archive", "items": [
-      { "id": "how-to-cross-the-roads", "file": "How to Cross the Roads.mp4", "title": "How to Cross the Roads", "year": 1973, "duration": 44.8, "archiveUrl": "https://archive.org/details/how-to-cross-the-roads" },
-      { "id": "snow-seen-1980", "file": "Snow Seen (1980).mp4", "title": "Snow Seen", "year": 1980, "duration": 29.8, "archiveUrl": "https://archive.org/details/snow-seen-1980" },
-      { "id": "KeepThemSafeKeepThemHappy", "file": "Keep Them Safe, Keep Them Happy.mp4", "title": "Keep Them Safe, Keep Them Happy", "year": 1939, "duration": 104.8, "archiveUrl": "https://archive.org/details/KeepThemSafeKeepThemHappy" }
-    ] },
-    { "number": 6, "name": "FILMS OF BRITAIN", "type": "archive", "items": [
-      { "id": "industrial-safety-lifting-1966", "file": "Industrial Safety - Lifting (1966).mp4", "title": "Industrial Safety: Lifting", "year": 1966, "duration": 39.8, "archiveUrl": "https://archive.org/details/industrial-safety-lifting-1966" },
-      { "id": "DuckandC1951", "file": "DuckandC1951.ia.mp4", "title": "Duck and Cover (sample, US film)", "year": 1951, "duration": 554.99, "archiveUrl": "https://archive.org/details/DuckandC1951" },
-      { "id": "YouthClub", "file": "Youth Club.mp4", "title": "Youth Club", "year": 1954, "duration": 999.8, "archiveUrl": "https://archive.org/details/YouthClub" }
-    ] }
-  ]
+ "epoch": "2026-01-01T00:00:00Z",
+ "channels": [
+  {
+   "number": 1,
+   "name": "PUBLIC INFORMATION",
+   "type": "archive",
+   "items": [
+    {
+     "id": "how-to-cross-the-roads",
+     "file": "How to Cross the Roads.mp4",
+     "title": "How to Cross the Roads",
+     "year": 1973,
+     "duration": 44.8,
+     "archiveUrl": "https://archive.org/details/how-to-cross-the-roads"
+    },
+    {
+     "id": "snow-seen-1980",
+     "file": "Snow Seen (1980).mp4",
+     "title": "Snow Seen",
+     "year": 1980,
+     "duration": 29.8,
+     "archiveUrl": "https://archive.org/details/snow-seen-1980"
+    },
+    {
+     "id": "KeepThemSafeKeepThemHappy",
+     "file": "Keep Them Safe, Keep Them Happy.mp4",
+     "title": "Keep Them Safe, Keep Them Happy",
+     "year": 1939,
+     "duration": 104.8,
+     "archiveUrl": "https://archive.org/details/KeepThemSafeKeepThemHappy"
+    }
+   ]
+  },
+  {
+   "number": 2,
+   "name": "FILMS OF BRITAIN",
+   "type": "archive",
+   "items": [
+    {
+     "id": "industrial-safety-lifting-1966",
+     "file": "Industrial Safety - Lifting (1966).mp4",
+     "title": "Industrial Safety: Lifting",
+     "year": 1966,
+     "duration": 39.8,
+     "archiveUrl": "https://archive.org/details/industrial-safety-lifting-1966"
+    },
+    {
+     "id": "DuckandC1951",
+     "file": "DuckandC1951.ia.mp4",
+     "title": "Duck and Cover (sample, US film)",
+     "year": 1951,
+     "duration": 554.99,
+     "archiveUrl": "https://archive.org/details/DuckandC1951"
+    },
+    {
+     "id": "YouthClub",
+     "file": "Youth Club.mp4",
+     "title": "Youth Club",
+     "year": 1954,
+     "duration": 999.8,
+     "archiveUrl": "https://archive.org/details/YouthClub"
+    }
+   ]
+  },
+  {
+   "number": 3,
+   "name": "WORK AND SAFETY",
+   "type": "archive",
+   "items": [
+    {
+     "id": "how-to-cross-the-roads",
+     "file": "How to Cross the Roads.mp4",
+     "title": "How to Cross the Roads",
+     "year": 1973,
+     "duration": 44.8,
+     "archiveUrl": "https://archive.org/details/how-to-cross-the-roads"
+    },
+    {
+     "id": "snow-seen-1980",
+     "file": "Snow Seen (1980).mp4",
+     "title": "Snow Seen",
+     "year": 1980,
+     "duration": 29.8,
+     "archiveUrl": "https://archive.org/details/snow-seen-1980"
+    },
+    {
+     "id": "KeepThemSafeKeepThemHappy",
+     "file": "Keep Them Safe, Keep Them Happy.mp4",
+     "title": "Keep Them Safe, Keep Them Happy",
+     "year": 1939,
+     "duration": 104.8,
+     "archiveUrl": "https://archive.org/details/KeepThemSafeKeepThemHappy"
+    }
+   ]
+  },
+  {
+   "number": 4,
+   "name": "HOME AND FAMILY",
+   "type": "archive",
+   "items": [
+    {
+     "id": "industrial-safety-lifting-1966",
+     "file": "Industrial Safety - Lifting (1966).mp4",
+     "title": "Industrial Safety: Lifting",
+     "year": 1966,
+     "duration": 39.8,
+     "archiveUrl": "https://archive.org/details/industrial-safety-lifting-1966",
+     "kind": "ad"
+    },
+    {
+     "id": "DuckandC1951",
+     "file": "DuckandC1951.ia.mp4",
+     "title": "Duck and Cover (sample, US film)",
+     "year": 1951,
+     "duration": 554.99,
+     "archiveUrl": "https://archive.org/details/DuckandC1951",
+     "kind": "ad"
+    },
+    {
+     "id": "YouthClub",
+     "file": "Youth Club.mp4",
+     "title": "Youth Club",
+     "year": 1954,
+     "duration": 999.8,
+     "archiveUrl": "https://archive.org/details/YouthClub"
+    }
+   ]
+  },
+  {
+   "number": 5,
+   "name": "TEATIME BREAK",
+   "type": "archive",
+   "items": [
+    {
+     "id": "how-to-cross-the-roads",
+     "file": "How to Cross the Roads.mp4",
+     "title": "How to Cross the Roads",
+     "year": 1973,
+     "duration": 44.8,
+     "archiveUrl": "https://archive.org/details/how-to-cross-the-roads"
+    },
+    {
+     "id": "snow-seen-1980",
+     "file": "Snow Seen (1980).mp4",
+     "title": "Advertisement (sample)",
+     "year": 1980,
+     "duration": 29.8,
+     "archiveUrl": "https://archive.org/details/snow-seen-1980",
+     "kind": "ad"
+    },
+    {
+     "id": "KeepThemSafeKeepThemHappy",
+     "file": "Keep Them Safe, Keep Them Happy.mp4",
+     "title": "Keep Them Safe, Keep Them Happy",
+     "year": 1939,
+     "duration": 104.8,
+     "archiveUrl": "https://archive.org/details/KeepThemSafeKeepThemHappy"
+    }
+   ]
+  }
+ ]
 }

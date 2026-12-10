@@ -32,3 +32,30 @@ export function locate(items, gap, epochMs, nowMs) {
 export function videoUrl(item) {
   return `https://archive.org/download/${encodeURIComponent(item.id)}/${encodeURIComponent(item.file)}`;
 }
+
+/**
+ * What's on at `nowMs`, and the next `n` items after it.
+ * current: the item playing now ({ index, startMs, endMs, progress 0..1 }) or null during an ident gap.
+ * next: the following items as { index, startMs }, in order, wrapping the loop.
+ */
+export function guideAt(items, gap, epochMs, nowMs, n) {
+  const loc = locate(items, gap, epochMs, nowMs);
+  let current = null, nextIndex, nextStart;
+  if (loc.kind === "item") {
+    const d = items[loc.index].duration;
+    const startMs = nowMs - loc.offset * 1000;
+    current = { index: loc.index, startMs, endMs: startMs + d * 1000, progress: loc.offset / d };
+    nextIndex = (loc.index + 1) % items.length;
+    nextStart = startMs + (d + gap) * 1000;
+  } else {
+    nextIndex = loc.index;
+    nextStart = nowMs + loc.remaining * 1000;
+  }
+  const next = [];
+  for (let k = 0; k < n; k++) {
+    next.push({ index: nextIndex, startMs: nextStart });
+    nextStart += (items[nextIndex].duration + gap) * 1000;
+    nextIndex = (nextIndex + 1) % items.length;
+  }
+  return { current, next };
+}

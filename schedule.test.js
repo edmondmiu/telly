@@ -40,3 +40,26 @@ test("times before the epoch still land in the loop", () => {
 test("video url encodes the file name", () => {
   assert.equal(videoUrl(items[0]), "https://archive.org/download/a/a%20b.mp4");
 });
+
+import { guideAt } from "./src/schedule.js";
+
+test("guide: current item, progress and next items with start times", () => {
+  const g = guideAt(items, 4, epoch, at(10), 3);
+  assert.equal(g.current.index, 0);
+  assert.equal(g.current.startMs, at(0));
+  assert.equal(g.current.endMs, at(30));
+  assert.ok(Math.abs(g.current.progress - 1 / 3) < 1e-9);
+  assert.deepEqual(g.next.map((x) => [x.index, x.startMs]), [[1, at(34)], [0, at(58)], [1, at(92)]]);
+});
+
+test("guide: during an ident nothing is current and the next starts after it", () => {
+  const g = guideAt(items, 4, epoch, at(32), 2);
+  assert.equal(g.current, null);
+  assert.deepEqual(g.next.map((x) => [x.index, x.startMs]), [[1, at(34)], [0, at(58)]]);
+});
+
+test("guide: first next item matches what locate will play", () => {
+  const g = guideAt(items, 4, epoch, at(10), 1);
+  const l = locate(items, 4, epoch, g.next[0].startMs);
+  assert.deepEqual([l.kind, l.index, l.offset], ["item", 1, 0]);
+});

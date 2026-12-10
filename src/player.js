@@ -39,6 +39,7 @@ export function createPlayer({ video, card, tap, epochMs, onNow }) {
 
   function setMuted(m) { wantSound = !m; video.muted = m; }
 
+
   /** Tune to a channel. Call from a user gesture the first time. */
   function tune(ch) {
     clearTimers();
@@ -47,12 +48,7 @@ export function createPlayer({ video, card, tap, epochMs, onNow }) {
     failures = 0;
     tap.hidden = true;
     stopVideo();
-    if (ch.type === "live") {
-      showCard(cards.live(ch));
-      onNow({ live: ch });
-    } else {
-      sync();
-    }
+    sync();
   }
 
   /** Recompute where the channel is right now and show it. */
@@ -68,6 +64,7 @@ export function createPlayer({ video, card, tap, epochMs, onNow }) {
       // Between items, or too little left to bother: ident card for the next item.
       const next = loc.kind === "ident" ? item : items[(loc.index + 1) % items.length];
       stopVideo();
+      tap.hidden = true;
       showCard(cards.ident(channel, next));
       onNow({ item: next, upcoming: true });
       later(() => my === token && sync(), loc.untilNext * 1000);
@@ -117,6 +114,7 @@ export function createPlayer({ video, card, tap, epochMs, onNow }) {
     const mine = token;
     failures++;
     stopVideo();
+    tap.hidden = true;
     if (failures >= MAX_FAILURES) {
       showCard(cards.test());
       onNow({ trouble: true });

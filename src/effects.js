@@ -15,21 +15,30 @@ function paintNoise(canvas, alpha = 255, contrast = 1) {
 export function createEffects({ staticCanvas, grain }) {
   let audio = null, gain = null, noiseBuf = null;
   let muted = false, staticRaf = 0, grainTimer = 0;
+  const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // Faint animated grain at about 12 fps; cheap on a tiny canvas.
   function startGrain() {
     if (grainTimer) return;
+    if (calm()) { paintNoise(grain, 40); return; } // one still frame, no flicker
     grainTimer = setInterval(() => paintNoise(grain, 40), 85);
   }
   function stopGrain() { clearInterval(grainTimer); grainTimer = 0; }
 
   function showStatic() {
     staticCanvas.classList.add("on");
+    if (calm()) { // a brief grey fade instead of flickering noise
+      const c = staticCanvas.getContext("2d");
+      c.fillStyle = "#777"; c.fillRect(0, 0, staticCanvas.width, staticCanvas.height);
+      staticCanvas.classList.add("calm");
+      return;
+    }
+    staticCanvas.classList.remove("calm");
     const frame = () => { paintNoise(staticCanvas, 255, 1); staticRaf = requestAnimationFrame(frame); };
     if (!staticRaf) frame();
   }
   function hideStatic() {
-    staticCanvas.classList.remove("on");
+    staticCanvas.classList.remove("on", "calm");
     cancelAnimationFrame(staticRaf);
     staticRaf = 0;
   }

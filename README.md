@@ -1,13 +1,14 @@
 # telly
 
-A retro British telly in the browser. Old public information and Crown films play on a fixed schedule inside a drawn 1970s TV set, with static between channels. The live UK channels on the dial are links to the broadcasters' own sites.
+A retro British telly in the browser. Old public information and Crown films play on a fixed schedule inside a drawn 1970s TV set, with static between channels.
 
 ## How it works
 
 - No video is hosted here. One `<video>` element plays files straight from `https://archive.org/download/<identifier>/<file>`.
 - Each archive channel is a loop of its items plus a 4 second ident card after each. With the loop length `L` in seconds, the position now is `((now - epoch) / 1000) mod L`. Every viewer computes the same answer, so everyone sees the same moment with no server. The maths lives in `src/schedule.js`.
 - If a video errors or stalls for 8 seconds, a "technical difficulties" card shows until that item's slot ends. After 3 failures in a row a test pattern shows and the channel retries every 60 seconds.
-- Live channels are plain links. Nothing from a broadcaster is fetched or embedded.
+- Items marked `"kind": "ad"` show as an advertisement break in the Now line and as one "Advertisements" row in the guide.
+- The guide (G key, Guide button) lists what is on each channel, computed from the same schedule maths.
 - No cookies, analytics, accounts or backend.
 
 All data is `public/channels.json` (format in `SPEC.md`).
@@ -46,4 +47,4 @@ To have a title removed from the schedule, email dunwannagrowup@protonmail.com (
 
 ## Licence
 
-The code is MIT (see `LICENSE`). The films belong to their owners.
+The code is MIT (see `LICENSE`). The films remain their owners' copyright. The Jost font in `public/fonts/` is self-hosted under the SIL Open Font License (`public/fonts/Jost-OFL.txt`).
