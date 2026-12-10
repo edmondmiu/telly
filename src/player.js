@@ -1,7 +1,7 @@
 import { videoUrl } from "./schedule.js";
 import { locate } from "./day.js";
 import { cards } from "./ui.js";
-import { STALL_SECONDS, MAX_FAILURES, RETRY_SECONDS, MIN_REMAINING } from "./config.js";
+import { START_SECONDS, STALL_SECONDS, MAX_FAILURES, RETRY_SECONDS, MIN_REMAINING } from "./config.js";
 
 /**
  * Drives the single <video> element from the daypart schedule (src/day.js).
@@ -118,8 +118,8 @@ export function createPlayer({ video, card, tap, schedule, onNow, onBadge = () =
       if (!tap.hidden) { lastProgress = Date.now(); return; } // waiting on the viewer, not broken
       if (video.currentTime !== lastTime) {
         lastTime = video.currentTime; lastProgress = Date.now();
-        if (!started && video.currentTime > 0) { started = true; failures = 0; }
-      } else if (Date.now() - lastProgress > STALL_SECONDS * 1000) {
+        if (!started && !video.paused && !video.seeking && video.readyState >= 3) { started = true; failures = 0; } // real playback, not just the seek
+      } else if (Date.now() - lastProgress > (started ? STALL_SECONDS : START_SECONDS) * 1000) {
         clearInterval(watch);
         fail(item, slotEnd, my);
       }
