@@ -8,7 +8,8 @@ A retro British telly in the browser. Old public information and Crown films pla
 - Each archive channel is a loop of its items plus a 4 second ident card after each. With the loop length `L` in seconds, the position now is `((now - epoch) / 1000) mod L`. Every viewer computes the same answer, so everyone sees the same moment with no server. The maths lives in `src/schedule.js`.
 - If a video errors or stalls for 8 seconds, a "technical difficulties" card shows until that item's slot ends. After 3 failures in a row a test pattern shows and the channel retries every 60 seconds.
 - Items marked `"kind": "ad"` show as an advertisement break in the Now line and as one "Advertisements" row in the guide.
-- The guide (G key, Guide button) lists what is on each channel, computed from the same schedule maths.
+- Teletext overlay (T, G, V keys; TEXT, GUIDE, AV buttons): P100 index, P101-P105 a guide page per channel, P150 ON TAPE (the VHS shelf), P199 About and takedown. All times come from the same schedule maths.
+- AV mode plays a tape from 0:00 with a blue VCR display. Deep link: `/?tape=<archive identifier>` (the TV loads off, press power to play it).
 - No cookies, analytics, accounts or backend.
 
 All data is `public/channels.json` (format in `SPEC.md`).

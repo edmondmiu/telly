@@ -2,7 +2,9 @@ import "./style.css";
 import { buildUI } from "./ui.js";
 import { createEffects } from "./effects.js";
 import { createPlayer } from "./player.js";
-import { createGuide } from "./guide.js";
+import { createTeletext } from "./teletext.js";
+import { createAV } from "./av.js";
+import { parseTapeParam, buildShelf, findTape } from "./tapes.js";
 
 async function boot() {
   const root = document.getElementById("app");
@@ -14,20 +16,28 @@ async function boot() {
     return;
   }
   const channels = data.channels;
+  const epochMs = Date.parse(data.epoch);
   const ui = buildUI(root, channels);
   const fx = createEffects({ staticCanvas: ui.staticCanvas, grain: ui.grain });
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-  const player = createPlayer({
-    video: ui.video, card: ui.card, tap: ui.tap, epochMs: Date.parse(data.epoch),
-    onNow: showNow,
+  let on = false, muted = false, index = Math.max(0, channels.findIndex((c) => c.type === "archive")), osdTimer = 0, change = 0;
+  let pendingTape = null; // from a ?tape= deep link, played at power-on
+
+  const player = createPlayer({ video: ui.video, card: ui.card, tap: ui.tap, epochMs, onNow: showNow });
+  const av = createAV({ video: ui.video, card: ui.card, tap: ui.tap, screen: ui.screen, vcr: ui.vcr, vcrState: ui.vcrState, vcrCount: ui.vcrCount, onNow: showNow });
+  const tt = createTeletext({
+    el: ui.guide, channels, shelf: buildShelf(channels), epochMs,
+    getChannelIndex: () => index,
+    onTune: (i) => direct(channels[i].number),
+    onTape: (id) => { const t = findTape(channels, id); if (t) playTape(t); },
   });
 
-  const guide = createGuide({ el: ui.guide, channels, epochMs: Date.parse(data.epoch), onPick: (i) => direct(channels[i].number) });
-  let on = false, muted = false, index = Math.max(0, channels.findIndex((c) => c.type === "archive")), osdTimer = 0, change = 0;
-
-  function showNow({ item, upcoming, trouble }) {
-    if (item) {
+  function showNow({ item, tape, upcoming, trouble }) {
+    if (tape) {
+      const yr = tape.year ? ` (${esc(tape.year)})` : "";
+      ui.now.innerHTML = `<span>Tape: &ldquo;${esc(tape.title)}&rdquo;${yr}</span> <a href="${esc(tape.archiveUrl)}" target="_blank" rel="noopener">via archive.org</a>`;
+    } else if (item) {
       const yr = item.year ? ` (${esc(item.year)})` : "";
       const label = trouble ? "Technical difficulties" : upcoming ? "Next" : "Now";
       const what = item.kind === "ad" ? "ADVERTISEMENT BREAK" : `&ldquo;${esc(item.title)}&rdquo;${yr}`;
@@ -45,7 +55,9 @@ async function boot() {
 
   function setKnob() { ui.knobCh.style.setProperty("--rot", `${index * (360 / channels.length)}deg`); }
 
+  /** Live TV: leaves AV, tunes the channel at its synced position. */
   function tuneTo(i) {
+    av.exit();
     index = (i + channels.length) % channels.length;
     const ch = channels[index];
     const id = ++change;
@@ -59,19 +71,39 @@ async function boot() {
     fx.staticBurst(ms).then(() => { if (id === change) ui.picture.classList.add("roll"); });
   }
 
-  function powerOn() {
+  /** AV mode: play a tape from 0:00. The live player is stopped so its timers can't take over. */
+  function playTape(t) {
+    if (!on) powerUp(); // inside the click that picked the tape
+    pendingTape = null;
+    ui.offmsgText.textContent = "PRESS POWER";
+    tt.close();
+    player.stop();
+    const id = ++change;
+    ui.osd.hidden = true;
+    ui.picture.classList.remove("roll");
+    av.start(t, muted);
+    fx.staticBurst(350).then(() => { if (id === change) ui.picture.classList.add("roll"); });
+  }
+
+  function powerUp() {
     on = true;
     fx.initAudio(); // inside the gesture
+    ui.video.play().catch(() => {}); // unlock playback inside the gesture (iOS)
     ui.screen.classList.remove("off");
     ui.screen.classList.add("warm");
     document.body.classList.add("is-on");
     setTimeout(() => ui.screen.classList.remove("warm"), 900);
     fx.startGrain();
+  }
+  function powerOn() {
+    if (pendingTape) { powerUp(); playTape(pendingTape); return; }
+    powerUp();
     tuneTo(index);
   }
   function powerOff() {
     on = false;
     change++;
+    av.exit();
     player.stop();
     fx.hideStatic();
     fx.stopGrain();
@@ -92,28 +124,43 @@ async function boot() {
     ui.knobVol.classList.toggle("muted", muted);
     ui.knobVol.setAttribute("aria-pressed", String(muted));
   }
+  function direct(n) {
+    const i = channels.findIndex((c) => c.number === n);
+    if (i < 0) return;
+    pendingTape = null; ui.offmsgText.textContent = "PRESS POWER";
+    if (on) tuneTo(i); else { index = i; powerOn(); }
+  }
+  /** Eject: back to live TV at the synced position, with the shelf open to choose again. */
+  function eject() { if (!av.active) return; tuneTo(index); tt.openTapes(); }
 
   ui.offmsg.onclick = ui.rPwr.onclick = ui.knobPwr.onclick = power;
   ui.rNext.onclick = ui.knobCh.onclick = () => step(1);
   ui.rPrev.onclick = () => step(-1);
   ui.muteBtn.onclick = ui.knobVol.onclick = mute;
-  ui.guideBtn.onclick = ui.rGuide.onclick = guide.toggle;
-  ui.aboutBtn.onclick = () => ui.about.showModal();
-  ui.about.addEventListener("click", (e) => { if (e.target === ui.about) ui.about.close(); });
+  ui.guideBtn.onclick = ui.rGuide.onclick = tt.toggleGuide;
+  ui.rText.onclick = tt.toggleText;
+  ui.rAv.onclick = () => tt.openTapes();
+  ui.aboutBtn.onclick = tt.openAbout;
+  ui.rRew.onclick = () => av.skip(-1);
+  ui.rFf.onclick = () => av.skip(1);
+  ui.rPp.onclick = () => av.toggle();
+  ui.rEject.onclick = eject;
   ui.digitBtns.forEach((b) => (b.onclick = () => direct(Number(b.dataset.ch))));
 
-  function direct(n) {
-    const i = channels.findIndex((c) => c.number === n);
-    if (i < 0) return;
-    if (on) tuneTo(i); else { index = i; powerOn(); }
-  }
-
   document.addEventListener("keydown", (e) => {
-    if (ui.about.open || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key;
+    if (k === "t" || k === "T") { e.preventDefault(); tt.toggleText(); return; }
+    if (k === "g" || k === "G") { e.preventDefault(); tt.toggleGuide(); return; }
+    if (k === "v" || k === "V") { e.preventDefault(); tt.toggleAt(150); return; }
+    if (tt.isOpen()) {
+      if (k === "Escape") tt.close();
+      else if (k === "ArrowLeft") { e.preventDefault(); tt.step(-1); }
+      else if (k === "ArrowRight") { e.preventDefault(); tt.step(1); }
+      return;
+    }
+    if (k === " " && av.active) { e.preventDefault(); av.toggle(); return; }
     if (k === " " && e.target.closest?.("button,a")) return; // Space belongs to the focused control
-    if (k === "g" || k === "G") { e.preventDefault(); guide.toggle(); return; }
-    if (guide.isOpen()) { if (k === "Escape") guide.close(); return; }
     if (k === "p" || k === "P" || k === " ") { e.preventDefault(); power(); }
     else if (k === "m" || k === "M") mute();
     else if (k === "ArrowUp" || k === "ArrowRight") { e.preventDefault(); step(1); }
@@ -122,7 +169,7 @@ async function boot() {
     else if (!on && k.length === 1) powerOn();
   });
 
-  // Swipe on the screen: 40 px threshold, ignore starts within 20 px of the edge.
+  // Swipe on the screen: 40 px threshold, ignore starts within 20 px of the edge. Off in AV mode.
   let sx = null, sy = 0;
   ui.screen.addEventListener("touchstart", (e) => {
     const t = e.touches[0], r = ui.screen.getBoundingClientRect();
@@ -130,11 +177,25 @@ async function boot() {
     sy = t.clientY;
   }, { passive: true });
   ui.screen.addEventListener("touchend", (e) => {
-    if (sx === null || !on) return;
+    if (sx === null || !on || av.active) return;
     const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
     sx = null;
     if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy)) step(dx < 0 ? 1 : -1);
   }, { passive: true });
+
+  // Deep link: ?tape=<id> lands on a TV that is off, with the title on the glass.
+  const wanted = parseTapeParam(location.search);
+  if (wanted) {
+    const t = findTape(channels, wanted);
+    if (t) {
+      pendingTape = t;
+      ui.offmsgText.textContent = `PRESS POWER: ${t.title}`;
+    } else {
+      ui.offmsgText.textContent = "TAPE NOT FOUND";
+      history.replaceState(null, "", location.pathname);
+      setTimeout(() => { if (!on && !pendingTape) ui.offmsgText.textContent = "PRESS POWER"; }, 3500);
+    }
+  }
 
   ui.knobCh.style.setProperty("--n", channels.length);
   setKnob();

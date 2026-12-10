@@ -1,4 +1,6 @@
-# telly: spec (v1)
+# telly: original spec (v1)
+
+> Historical. The live link-out channels described here were removed; everything now plays from the Internet Archive. See README.md for the current design.
 
 A UK retro analog-TV channel flipper. Old British public-information and Crown films play on a fixed schedule from the Internet Archive, inside a drawn TV set with CRT effects. Live UK channels sit on the dial as hand-offs to the broadcasters' own sites.
 
@@ -21,10 +23,7 @@ Vanilla JS + Vite. `public/channels.json` is the only data. Output to `dist/` fo
 {
   "epoch": "2026-01-01T00:00:00Z",
   "channels": [
-    { "number": 1, "name": "BBC ONE", "type": "live",
-      "url": "https://www.bbc.co.uk/iplayer/live/bbcone", "service": "BBC iPlayer",
-      "note": "Live TV. Needs a UK TV licence." },
-    { "number": 5, "name": "PUBLIC INFORMATION", "type": "archive",
+    { "number": 1, "name": "PUBLIC INFORMATION", "type": "archive",
       "items": [
         { "id": "archive-identifier", "file": "name.ia.mp4", "title": "Charley Says: Falling in the Water",
           "year": 1973, "duration": 41.2, "archiveUrl": "https://archive.org/details/archive-identifier" }

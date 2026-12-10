@@ -60,7 +60,7 @@ export function createPlayer({ video, card, tap, epochMs, onNow }) {
     const loc = locate(items, IDENT_GAP, epochMs, Date.now());
     const item = items[loc.index];
 
-    if (loc.kind === "ident" || (loc.kind === "item" && loc.remaining < MIN_REMAINING)) {
+    if (loc.kind === "ident" || (loc.kind === "item" && loc.remaining < Math.min(MIN_REMAINING, item.duration / 2))) {
       // Between items, or too little left to bother: ident card for the next item.
       const next = loc.kind === "ident" ? item : items[(loc.index + 1) % items.length];
       stopVideo();
@@ -122,7 +122,8 @@ export function createPlayer({ video, card, tap, epochMs, onNow }) {
     } else {
       showCard(cards.filler());
       onNow({ item, trouble: true });
-      later(() => mine === token && sync(), slotEnd - Date.now());
+      // Retry within 15 s rather than holding the card for the whole slot.
+      later(() => mine === token && sync(), Math.max(1000, Math.min(slotEnd - Date.now(), 15000)));
     }
   }
 

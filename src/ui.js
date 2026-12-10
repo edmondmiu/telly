@@ -1,5 +1,3 @@
-import { TAKEDOWN_EMAIL, SOURCE_URL } from "./config.js";
-
 const h = (html) => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -7,7 +5,6 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 export function buildUI(root, channels) {
   const digits = channels.map((c) => `<button class="rbtn digit" data-ch="${c.number}" aria-label="Channel ${c.number}, ${esc(c.name)}">${c.number}</button>`).join("");
   const dialMarks = channels.map((c, i) => `<span style="--i:${i}">${c.number}</span>`).join("");
-  const sourceLink = /^https?:/.test(SOURCE_URL) ? `<p class="small"><a href="${esc(SOURCE_URL)}" target="_blank" rel="noopener">Source code</a></p>` : "";
   const cols = channels.length <= 5 ? channels.length : Math.ceil(channels.length / Math.ceil(channels.length / 5));
 
   root.append(h(`
@@ -32,13 +29,14 @@ export function buildUI(root, channels) {
               <div class="card" id="card" hidden></div>
             </div>
             <canvas class="static" id="static" width="96" height="72"></canvas>
+            <div class="vcr" id="vcr" hidden><b id="vcr-state">STOP</b><span id="vcr-count">0:00:00</span></div>
             <div class="osd" id="osd" hidden><b id="osd-ch"></b><span id="osd-name"></span></div>
             <div class="layer scan"></div>
             <canvas class="layer grain" id="grain" width="80" height="60"></canvas>
             <div class="layer vignette"></div>
             <div class="layer glare"></div>
             <button class="tap" id="tap" hidden>TAP TO PLAY</button>
-            <button class="offmsg" id="offmsg" aria-label="Press power"><span>PRESS POWER</span></button>
+            <button class="offmsg" id="offmsg" aria-label="Press power"><span id="offmsg-text">PRESS POWER</span></button>
           </div>
         </div>
         <div class="panel">
@@ -54,36 +52,36 @@ export function buildUI(root, channels) {
     </section>
 
     <aside class="remote" aria-label="Remote control">
+      <div class="rav" aria-label="Tape transport">
+        <button class="rbtn" id="r-rew" aria-label="Rewind">&#9664;&#9664;</button>
+        <button class="rbtn" id="r-pp" aria-label="Play or pause">&#9654;&#10074;&#10074;</button>
+        <button class="rbtn" id="r-ff" aria-label="Fast forward">&#9654;&#9654;</button>
+        <button class="rbtn" id="r-eject" aria-label="Eject">&#9167;</button>
+      </div>
       <div class="rrow">
         <button class="rbtn" id="r-prev" aria-label="CH -, previous channel">CH &minus;</button>
         <button class="rbtn pwr" id="r-pwr" aria-label="ON/OFF">ON/OFF</button>
         <button class="rbtn" id="r-next" aria-label="CH +, next channel">CH +</button>
       </div>
       <div class="rdigits" style="--cols:${cols}">${digits}</div>
-      <button class="rbtn guide" id="r-guide" aria-label="TV guide">GUIDE</button>
+      <div class="rextra">
+        <button class="rbtn" id="r-text" aria-label="TEXT">TEXT</button>
+        <button class="rbtn" id="r-guide" aria-label="GUIDE">GUIDE</button>
+        <button class="rbtn" id="r-av" aria-label="AV, tapes">AV</button>
+      </div>
     </aside>
   </main>
  </div>
 
   <div class="ttwrap" id="guide" hidden></div>
 
-  <dialog id="about" class="about">
-    <form method="dialog"><button class="x" aria-label="Close">&times;</button></form>
-    <h2>About TELLY</h2>
-    <p>A retro telly. Old films play on a fixed schedule, so everyone who tunes in sees the same thing at the same moment. Everything plays from the Internet Archive.</p>
-    <p>The films remain their owners' copyright. Nothing is hosted here.</p>
-    <p>This is not affiliated with the Internet Archive, the BBC, ITV or any broadcaster. No cookies, no tracking, no ads.</p>
-    <h3>Takedown</h3>
-    <p>Rights holder? Email <a class="mail" href="mailto:${esc(TAKEDOWN_EMAIL)}">${esc(TAKEDOWN_EMAIL)}</a> and the title comes off the schedule. To remove a film from the Archive itself, see <a href="https://help.archive.org" target="_blank" rel="noopener">https://help.archive.org</a>.</p>
-    ${sourceLink}
-  </dialog>
 </div>`));
 
   const $ = (id) => root.querySelector("#" + id);
   return {
     screen: $("screen"), picture: $("picture"), video: $("video"), card: $("card"), staticCanvas: $("static"),
     grain: $("grain"), osd: $("osd"), osdCh: $("osd-ch"), osdName: $("osd-name"), tap: $("tap"), offmsg: $("offmsg"),
-    now: $("now"), about: $("about"), aboutBtn: $("about-btn"), guide: $("guide"), guideBtn: $("guide-btn"), rGuide: $("r-guide"), muteBtn: $("mute-btn"),
+    now: $("now"), aboutBtn: $("about-btn"), guide: $("guide"), guideBtn: $("guide-btn"), rGuide: $("r-guide"), rText: $("r-text"), rAv: $("r-av"), rRew: $("r-rew"), rPp: $("r-pp"), rFf: $("r-ff"), rEject: $("r-eject"), vcr: $("vcr"), vcrState: $("vcr-state"), vcrCount: $("vcr-count"), offmsgText: $("offmsg-text"), muteBtn: $("mute-btn"),
     knobCh: $("knob-ch"), knobVol: $("knob-vol"), knobPwr: $("knob-pwr"), dial: root.querySelector(".dial"),
     rPrev: $("r-prev"), rNext: $("r-next"), rPwr: $("r-pwr"), digitBtns: [...root.querySelectorAll(".digit")],
   };
@@ -93,6 +91,7 @@ export function buildUI(root, channels) {
 export const cards = {
   ident: (ch, item) => `<div class="c-ident"><small>${esc(ch.name)}</small><strong>${esc(item.title)}</strong><em>${item.year ? esc(item.year) : ""}</em></div>`,
   filler: () => `<div class="c-filler"><strong>TECHNICAL<br>DIFFICULTIES</strong><small>Please stand by</small></div>`,
+  stop: (msg) => `<div class="c-stop"><strong>STOP &#9632;</strong><small>${msg}</small></div>`,
   test: () => `<div class="c-test">${testCardSvg()}<small>NO SIGNAL. RETRYING</small></div>`,
 };
 

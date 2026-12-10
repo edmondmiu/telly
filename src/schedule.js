@@ -59,3 +59,21 @@ export function guideAt(items, gap, epochMs, nowMs, n) {
   }
   return { current, next };
 }
+
+/**
+ * Rows for a channel's guide page: what's on now, then the next `nextCount` entries.
+ * Consecutive ad items collapse into a single "Advertisements" row.
+ * Each row: { now, ad, title, start (ms), progress? , index }
+ */
+export function guideRows(items, gap, epochMs, nowMs, nextCount) {
+  const g = guideAt(items, gap, epochMs, nowMs, nextCount + 12);
+  const rows = [];
+  const push = (it, index, start, extra) => {
+    const ad = it.kind === "ad", last = rows[rows.length - 1];
+    if (ad && last && last.ad) return;
+    rows.push({ ad, index, title: ad ? "Advertisements" : it.title, start, ...extra });
+  };
+  if (g.current) push(items[g.current.index], g.current.index, g.current.startMs, { now: true, progress: g.current.progress });
+  for (const n of g.next) push(items[n.index], n.index, n.startMs, { now: false });
+  return rows.slice(0, nextCount + (g.current ? 1 : 0));
+}

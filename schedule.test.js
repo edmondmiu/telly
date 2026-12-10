@@ -63,3 +63,57 @@ test("guide: first next item matches what locate will play", () => {
   const l = locate(items, 4, epoch, g.next[0].startMs);
   assert.deepEqual([l.kind, l.index, l.offset], ["item", 1, 0]);
 });
+
+import { guideRows } from "./src/schedule.js";
+import { tapeStep, skipTo, fmtCounter, fmtLength, parseTapeParam, buildShelf, findTape } from "./src/tapes.js";
+
+test("guideRows collapses consecutive ads and caps the list", () => {
+  const its = [
+    { title: "A", duration: 30 }, { title: "ad1", kind: "ad", duration: 10 }, { title: "ad2", kind: "ad", duration: 10 }, { title: "B", duration: 30 },
+  ];
+  const rows = guideRows(its, 4, epoch, at(1), 5);
+  assert.deepEqual(rows.map((r) => r.title), ["A", "Advertisements", "B", "A", "Advertisements", "B"].slice(0, rows.length));
+  assert.equal(rows[0].now, true);
+  assert.equal(rows.length, 6);
+  assert.ok(rows[1].ad);
+});
+
+test("tape step is 30 s, or a tenth of a short tape", () => {
+  assert.equal(tapeStep(600), 30);
+  assert.equal(tapeStep(200), 20);
+  assert.equal(tapeStep(20), 2);
+});
+
+test("skipTo stays inside the tape", () => {
+  assert.equal(skipTo(100, 600, 1), 130);
+  assert.equal(skipTo(10, 600, -1), 0);
+  assert.equal(skipTo(590, 600, 1), 600);
+  assert.equal(skipTo(5, 20, 1), 7);
+});
+
+test("counter and length formats", () => {
+  assert.equal(fmtCounter(0), "0:00:00");
+  assert.equal(fmtCounter(3725.9), "1:02:05");
+  assert.equal(fmtLength(116.5), "1:57");
+  assert.equal(fmtLength(3725), "1:02:05");
+});
+
+test("deep link parsing", () => {
+  assert.equal(parseTapeParam("?tape=PedalCyclists"), "PedalCyclists");
+  assert.equal(parseTapeParam("?x=1&tape=a%20b"), "a b");
+  assert.equal(parseTapeParam("?tape="), null);
+  assert.equal(parseTapeParam(""), null);
+  assert.equal(parseTapeParam("?other=1"), null);
+});
+
+test("shelf groups channels then de-duplicated adverts; findTape looks everywhere", () => {
+  const chans = [
+    { number: 1, name: "ONE", items: [{ id: "a", duration: 5 }, { id: "x", kind: "ad", duration: 5 }] },
+    { number: 2, name: "TWO", items: [{ id: "b", duration: 5 }, { id: "x", kind: "ad", duration: 5 }] },
+  ];
+  const s = buildShelf(chans);
+  assert.deepEqual(s.map((g) => [g.label, g.tapes.length]), [["ONE", 1], ["TWO", 1], ["ADVERTS", 1]]);
+  assert.equal(findTape(chans, "b").id, "b");
+  assert.equal(findTape(chans, "x").kind, "ad");
+  assert.equal(findTape(chans, "nope"), null);
+});
