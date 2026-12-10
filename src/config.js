@@ -1,6 +1,6 @@
 // Site-wide constants. Edit here, nowhere else.
 export const TAKEDOWN_EMAIL = "dunwannagrowup@protonmail.com";
-export const SOURCE_URL = ""; // set to the public repo URL when there is one
+export const SOURCE_URL = "https://github.com/edmondmiu/telly"; // set to the public repo URL when there is one
 export const IDENT_GAP = 4; // seconds of ident card between items
 export const STALL_SECONDS = 8; // no progress for this long counts as a failure
 export const MAX_FAILURES = 3; // then the test card and a slow retry
