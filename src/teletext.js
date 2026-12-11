@@ -67,7 +67,7 @@ export function createTeletext({ settings, el, channels, shelf, schedule, getCha
     }).join("");
     return rows
       + `<button class="tt-row" data-go="150">${rowHead(150, "ON TAPE", 0)}<span class="tt-line c-dim">Pick a tape and play it from the start</span></button>`
-      + `<button class="tt-row" data-go="190">${rowHead(190, "SETTINGS", 2)}<span class="tt-line c-dim">Screen filter, channel static, programme advisory</span></button>`
+      + `<button class="tt-row" data-go="190">${rowHead(190, "SETTINGS", 2)}<span class="tt-line c-dim">Screen filter, static, advisory, picture</span></button>`
       + `<button class="tt-row" data-go="199">${rowHead(199, "ABOUT", 1)}<span class="tt-line c-dim">About, ratings, takedown</span></button>`;
   }
 

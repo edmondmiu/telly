@@ -45,6 +45,7 @@ export function createAV({ video, card, tap, screen, vcr, vcrState, vcrCount, on
     setBase("wait");
     video.muted = muted;
     clearSubs(video);
+    video.dataset.fit = t.fit || "";
     video.src = videoUrl(t);
     video.currentTime = 0;
     count();

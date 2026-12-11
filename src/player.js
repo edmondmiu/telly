@@ -114,6 +114,7 @@ export function createPlayer({ video, card, tap, schedule, onNow, onBadge = () =
     onNow({ item });
     onBadge(item.advisory?.rating || null); // badge stays up for the whole programme
     video.muted = !wantSound;
+    video.dataset.fit = item.fit || "";
     video.src = videoUrl(item);
     let lastTime = -1, lastProgress = Date.now(), started = false, ended = false;
 

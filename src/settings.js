@@ -1,6 +1,6 @@
 // Viewer settings, kept on this device only (localStorage, no cookies).
 const KEY = "telly.settings";
-const DEFAULTS = { filter: true, static: true, advisory: "all" };
+const DEFAULTS = { filter: true, static: true, advisory: "all", picture: "auto" };
 
 export const SETTINGS = [
   { key: "filter", label: "SCREEN FILTER", on: "Scanlines, grain, glow", off: "Clean picture" },
@@ -11,6 +11,11 @@ export const SETTINGS = [
     { value: "skip", name: "Skip 15 and 18", text: "Adult programmes are replaced" },
     { value: "family", name: "Family viewing", text: "PG, 15 and 18 are replaced" },
   ] },
+  { key: "picture", label: "PICTURE", options: [
+    { value: "auto", name: "Automatic", text: "Fill the screen; widescreen programmes letterboxed" },
+    { value: "fill", name: "Fill screen", text: "Always fill the screen; widescreen edges are trimmed" },
+    { value: "whole", name: "Whole picture", text: "Always show the whole picture, with black bars where needed" },
+  ] },
 ];
 
 export function createSettings() {
@@ -19,6 +24,8 @@ export function createSettings() {
   const apply = () => {
     document.body.classList.toggle("no-filter", !s.filter);
     document.body.classList.toggle("no-static", !s.static);
+    document.body.classList.toggle("pic-fill", s.picture === "fill");
+    document.body.classList.toggle("pic-whole", s.picture === "whole");
   };
   apply();
   const listeners = [];
@@ -33,6 +40,7 @@ export function createSettings() {
       const was = s[k];
       s[k] = opt[(i + 1) % opt.length].value;
       save();
+      apply();
       listeners.forEach((f) => f(k, s[k], was));
       return s[k];
     },

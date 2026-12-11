@@ -401,6 +401,13 @@ for (const ch of channels) {
 }
 if (warn.length) { console.error('POOL CHECK FAILED:\n  ' + warn.join('\n  ')); process.exit(1); }
 
+// Picture shape (content/aspect.json from a one-off ffprobe/cropdetect pass): true widescreen files letterbox.
+const aspectPath = join(root, 'content', 'aspect.json');
+if (existsSync(aspectPath)) {
+  const aspect = JSON.parse(readFileSync(aspectPath, 'utf8'));
+  for (const it of [...channels.flatMap((c) => c.items), ...adsOk]) if (aspect[it.uid]?.fit === 'contain') it.fit = 'contain';
+}
+
 const out = { epoch: '2026-01-01T00:00:00Z', pools: P, ads: adsOk, channels };
 const json = JSON.stringify(out) + '\n';
 writeFileSync(join(root, 'content', 'channels.generated.json'), json);
