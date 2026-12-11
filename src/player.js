@@ -15,6 +15,7 @@ export function createPlayer({ video, card, tap, schedule, onNow, onBadge = () =
   let timers = [];
   let failures = 0;
   let wantSound = true;
+  let playing = null;     // { uid, slotStart } of the scheduled programme in the player
 
   const later = (fn, ms) => { const id = setTimeout(fn, Math.max(0, ms)); timers.push(id); return id; };
   const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
@@ -69,6 +70,7 @@ export function createPlayer({ video, card, tap, schedule, onNow, onBadge = () =
     if (!channel || channel.type !== "archive") return;
     clearTimers();
     const my = ++token;
+    playing = null;
     onBadge(null);
     onTone(false);
     const loc = locate(schedule, channel, Date.now());
@@ -110,6 +112,7 @@ export function createPlayer({ video, card, tap, schedule, onNow, onBadge = () =
   function playItem(item, loc, my, cut = false) {
     const slotEnd = Date.now() + loc.remaining * 1000;
     const slotStart = Date.now() - loc.offset * 1000;
+    playing = cut ? null : { uid: item.uid, slotStart };
     hideCard();
     onNow({ item });
     onBadge(item.advisory?.rating || null); // badge stays up for the whole programme
@@ -143,7 +146,7 @@ export function createPlayer({ video, card, tap, schedule, onNow, onBadge = () =
     // Watchdog: progress check every second; a stall of STALL_SECONDS is a failure.
     const watch = setInterval(() => {
       if (my !== token || ended) return clearInterval(watch);
-      if (!tap.hidden) { lastProgress = Date.now(); return; } // waiting on the viewer, not broken
+      if (!tap.hidden || document.hidden) { lastProgress = Date.now(); return; } // waiting on the viewer, or tab in the background: not broken
       if (video.currentTime !== lastTime) {
         lastTime = video.currentTime; lastProgress = Date.now();
         if (!started && !video.paused && !video.seeking && video.readyState >= 3) { started = true; failures = 0; } // real playback, not just the seek
@@ -182,7 +185,21 @@ export function createPlayer({ video, card, tap, schedule, onNow, onBadge = () =
   function stop() { clearTimers(); token++; channel = null; stopVideo(); card.hidden = true; onBadge(null); onTone(false); }
 
   tap.addEventListener("click", resume);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) sync(); });
+  // Back from another tab: if the same programme is still on, catch up in place; re-tune only when it has changed.
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) return;
+    if (channel?.type === "archive" && playing && video.getAttribute("src") && !video.error) {
+      const s = locate(schedule, channel, Date.now()).slot;
+      const mode = getAdvisory();
+      if (s.kind === "item" && s.item.uid === playing.uid && !(mode !== "all" && skipsItem(mode, s.item))) {
+        const want = (Date.now() - playing.slotStart) / 1000;
+        if (Math.abs(video.currentTime - want) > 5) { try { video.currentTime = want; } catch { /* ignore */ } }
+        if (video.paused && tap.hidden) tryPlay();
+        return;
+      }
+    }
+    sync();
+  });
 
   return { tune, sync, stop, setMuted, get channel() { return channel; } };
 }
